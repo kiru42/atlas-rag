@@ -15,6 +15,15 @@ Exact versions used by this repository, checked on **2026-12-18** (npm registry 
 | azurerm provider | 5.16.0 (`~> 5.16`) | https://registry.terraform.io/providers/hashicorp/azurerm/5.16.0 — lock file committed |
 | random provider | 3.9.1 | https://registry.terraform.io/providers/hashicorp/random |
 
+### pgvector 0.8.7 (pinned) vs 1.0
+
+Upstream pgvector 1.0.0 was released on 2026-12-08 ([CHANGELOG](https://raw.githubusercontent.com/pgvector/pgvector/master/CHANGELOG.md)); Azure Database for PostgreSQL Flexible Server still offers **0.8.7** ([extension versions](https://learn.microsoft.com/en-us/azure/postgresql/extensions/concepts-extensions-versions)). Atlas pins 0.8.7 everywhere (compose, CI) for parity. Differences that matter for this code:
+
+- **Iterative HNSW index scans**: off by default before 1.0, on by default in 1.0. Without them, a vector query with a selective filter (tenant, ACL, language, status) returns at most `hnsw.ef_search` candidates *before* filtering, so it can silently return fewer than `k` rows. `vectorSearch()` sets `SET LOCAL hnsw.iterative_scan = relaxed_order` explicitly (and `hnsw.ef_search`), so behaviour is the same on both versions; `tests/integration/vector-ops.test.ts` shows 0.8.7 returning fewer than `k` rows with the setting off and exactly `k` with it on.
+- `relaxed_order` may return rows slightly out of distance order; the outer `ORDER BY` restores it. Use `strict_order` if exact order matters more than speed.
+- 1.0 upgrade note: queries with a **distance filter** (`WHERE embedding <=> $1 < 0.3`) can regress with iterative scans; wrap the k-NN in a `MATERIALIZED` CTE and filter outside, or set `hnsw.iterative_scan = off` for them. Atlas has no distance-threshold query.
+- Official Docker tags for 1.0 default to Debian Trixie (`pg18-trixie`); the pinned `0.8.7-pg18` digest is used here.
+
 ## Application packages (exact pins)
 
 | Package | Version | Note |

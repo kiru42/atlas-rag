@@ -1,7 +1,7 @@
 /**
  * Confluence Cloud connector — ⚠ requires credentials (not exercised live in
  * this repository; tested against recorded-shape fixtures in
- * tests/unit/connectors.test.ts).
+ * tests/unit/connectors-and-tools.test.ts).
  *
  * API: Confluence Cloud REST API v2
  *   GET /wiki/api/v2/spaces?keys=ENG                       → space id

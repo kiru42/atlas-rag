@@ -66,4 +66,4 @@ resource "azurerm_postgresql_flexible_server_firewall_rule" "azure_services" {
 #   GRANT atlas_app_role    TO "id-atlas-dev-web";
 #   GRANT atlas_worker_role TO "id-atlas-dev-worker";
 #
-# (atlas_*_role are created by migration 0001.) See docs/DEPLOY-AZURE.md.
+# (atlas_*_role are created by migration 0001.) See README.md, "Azure mode".

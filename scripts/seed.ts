@@ -150,7 +150,7 @@ export async function seed(): Promise<void> {
   if (failures.length) throw new Error(`seed ingestion had failures: ${JSON.stringify(failures)}`);
 }
 
-if (process.argv[1]?.endsWith("seed.ts")) {
+if (/seed\.(ts|mjs)$/.test(process.argv[1] ?? "")) {
   seed()
     .then(() => closePools())
     .catch(async (error) => {

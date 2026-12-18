@@ -14,8 +14,9 @@ export async function startTelemetry(serviceName: string): Promise<void> {
   process.env.OTEL_SERVICE_NAME ??= serviceName;
 
   if (process.env.APPLICATIONINSIGHTS_CONNECTION_STRING) {
-    const { useAzureMonitor } = await import("@azure/monitor-opentelemetry");
-    useAzureMonitor({
+    // Renamed on import: despite its name this is not a React hook.
+    const { useAzureMonitor: startAzureMonitor } = await import("@azure/monitor-opentelemetry");
+    startAzureMonitor({
       azureMonitorExporterOptions: { connectionString: process.env.APPLICATIONINSIGHTS_CONNECTION_STRING },
     });
     return;

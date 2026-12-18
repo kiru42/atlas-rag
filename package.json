@@ -24,7 +24,7 @@
     "test": "vitest run --project unit",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
-    "test:e2e": "playwright test",
+    "test:e2e": "tsx tests/e2e/prepare-db.ts && playwright test",
     "test:all": "npm run test:unit && npm run test:integration && npm run test:e2e",
     "ask": "tsx scripts/ask.ts"
   },
@@ -65,6 +65,7 @@
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "docx": "9.18.0",
+    "esbuild": "0.28.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "pdf-lib": "1.17.1",

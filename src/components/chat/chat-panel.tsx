@@ -12,7 +12,7 @@
 import { useChat } from "@ai-sdk/react";
 import { DefaultChatTransport } from "ai";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -24,6 +24,15 @@ interface Props {
   suggestions: string[];
   aiMode: "demo" | "azure";
 }
+
+// Only the new question travels; the server rebuilds history and evidence
+// itself, so nothing sent by the client can widen what the model sees.
+const transport = new DefaultChatTransport<AtlasUIMessage>({
+  api: "/api/chat",
+  prepareSendMessagesRequest: ({ messages, body }) => ({
+    body: { question: textOf(messages.at(-1)!), conversationId: (body as { conversationId?: string | null } | undefined)?.conversationId ?? null },
+  }),
+});
 
 function partData<T>(m: AtlasUIMessage, type: string): T | undefined {
   const p = m.parts.find((x) => x.type === type) as { data: T } | undefined;
@@ -160,17 +169,6 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
 export function ChatPanel({ conversationId, initialMessages, suggestions, aiMode }: Props) {
   const conversationRef = useRef<string | null>(conversationId);
   const [input, setInput] = useState("");
-  const transport = useMemo(
-    () =>
-      new DefaultChatTransport<AtlasUIMessage>({
-        api: "/api/chat",
-        // Only the new question travels; the server rebuilds history itself.
-        prepareSendMessagesRequest: ({ messages }) => ({
-          body: { question: textOf(messages.at(-1)!), conversationId: conversationRef.current },
-        }),
-      }),
-    [],
-  );
   const { messages, sendMessage, status, error } = useChat<AtlasUIMessage>({
     id: conversationId ?? undefined,
     messages: initialMessages,
@@ -189,7 +187,7 @@ export function ChatPanel({ conversationId, initialMessages, suggestions, aiMode
 
   function submit(question: string) {
     if (!question.trim() || busy) return;
-    void sendMessage({ text: question.trim() });
+    void sendMessage({ text: question.trim() }, { body: { conversationId: conversationRef.current } });
     setInput("");
   }
 

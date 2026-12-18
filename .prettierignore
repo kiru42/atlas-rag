@@ -10,3 +10,5 @@ playwright-report
 test-results
 docs
 *.md
+.data
+src/components/ui

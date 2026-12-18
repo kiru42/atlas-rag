@@ -12,7 +12,19 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    // Generated / local artefacts:
+    "dist/**",
+    ".data/**",
+    "test-results/**",
+    "playwright-report/**",
+    "infra/**",
   ]),
+  {
+    rules: {
+      // `_`-prefixed names document intentionally unused parameters.
+      "@typescript-eslint/no-unused-vars": ["warn", { argsIgnorePattern: "^_", varsIgnorePattern: "^_", destructuredArrayIgnorePattern: "^_" }],
+    },
+  },
 ]);
 
 export default eslintConfig;

@@ -2,14 +2,14 @@
  * Embedding model migration — the operations behind a zero-downtime cutover.
  * Used by scripts/embedding-migration.ts and the integration tests.
  */
-import pg from "pg";
 import { withTenant, workerContext } from "@/lib/db/tenant";
 import { insertJob, notifyJobs, type InsertedJob } from "@/lib/queue/jobs";
 import { createIndexSql, resetEmbedderCache, type EmbeddingModelRow } from "./embedding-models";
+import { ownerClient } from "@/lib/db/pool";
 
 /** Step 1 (owner connection: DDL). Registers the model as "building" and builds its index. */
 export async function registerModel(ownerUrl: string, model: Omit<EmbeddingModelRow, "status">): Promise<void> {
-  const client = new pg.Client({ connectionString: ownerUrl });
+  const client = ownerClient(ownerUrl);
   await client.connect();
   try {
     await client.query(
@@ -70,7 +70,7 @@ export async function coverage(
 
 /** Step 4 (owner connection): atomic switch. Queries use the new model immediately. */
 export async function activateModel(ownerUrl: string, modelKey: string): Promise<void> {
-  const client = new pg.Client({ connectionString: ownerUrl });
+  const client = ownerClient(ownerUrl);
   await client.connect();
   try {
     await client.query("BEGIN");

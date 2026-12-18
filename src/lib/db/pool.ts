@@ -32,19 +32,35 @@ function poolFor(connectionString: string): pg.Pool {
     ssl: config.DATABASE_SSL ? { rejectUnauthorized: true } : undefined,
     application_name: "atlas",
   };
-  if (config.DATABASE_ENTRA_AUTH) {
-    credential ??= new DefaultAzureCredential();
-    options.password = async () => {
-      const token = await credential!.getToken(ENTRA_POSTGRES_SCOPE);
-      return token.token;
-    };
-  }
+  const password = entraPassword();
+  if (password) options.password = password;
   pool = new pg.Pool(options);
   pool.on("error", () => {
     // Idle client errors (e.g. server restart) are surfaced on next checkout.
   });
   pools.set(connectionString, pool);
   return pool;
+}
+
+/** Entra token as password, or undefined for password-based local URLs. */
+function entraPassword(): (() => Promise<string>) | undefined {
+  if (!getConfig().DATABASE_ENTRA_AUTH) return undefined;
+  credential ??= new DefaultAzureCredential();
+  return async () => (await credential!.getToken(ENTRA_POSTGRES_SCOPE)).token;
+}
+
+/**
+ * Single connection for privileged, short-lived operations (migrations,
+ * embedding-model registration). Same SSL / Entra token rules as the pools.
+ */
+export function ownerClient(connectionString: string): pg.Client {
+  const config = getConfig();
+  return new pg.Client({
+    connectionString,
+    ssl: config.DATABASE_SSL ? { rejectUnauthorized: true } : undefined,
+    password: entraPassword(),
+    application_name: "atlas-admin",
+  });
 }
 
 export function getPool(role: DbRole): pg.Pool {

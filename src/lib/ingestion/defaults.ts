@@ -2,7 +2,8 @@
  * Starting chunking configurations per document type.
  *
  * These are *starting points*, not optimal values: there is no universal best
- * chunk size. Tune them per corpus with `npm run eval:retrieval -- --sweep`.
+ * chunk size. Tune them per corpus: override `ingestion_rules.chunking` on a
+ * data source, re-sync it, and compare `npm run eval:retrieval` runs.
  * Rationale: docs/adr/0004-chunking-defaults.md.
  */
 import type { ChunkingOptions } from "@/lib/chunking";

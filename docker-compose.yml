@@ -35,9 +35,11 @@ services:
     profiles: ["app"]
     build: { context: ., dockerfile: docker/worker.Dockerfile }
     container_name: atlas-migrate
-    command: ["node", "dist/migrate.mjs"]
-    environment:
-      MIGRATION_DATABASE_URL: postgres://atlas_owner:atlas_owner_local@postgres:5432/atlas
+    # Migrations, then the idempotent seed (users + real ingestion of seed/documents).
+    command: ["sh", "-c", "node dist/migrate.mjs && node dist/seed.mjs"]
+    env_file: [.env.docker]
+    volumes:
+      - atlas-blobs:/data/blobs
     depends_on:
       postgres: { condition: service_healthy }
 

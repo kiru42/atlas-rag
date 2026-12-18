@@ -1,0 +1,11 @@
+# Copy to terraform.tfvars (git-ignored) and fill in. Example values only.
+subscription_id                = "00000000-0000-0000-0000-000000000000"
+environment                    = "dev"
+location                       = "swedencentral"
+postgres_entra_admin_object_id = "00000000-0000-0000-0000-000000000000" # an Entra GROUP of DB admins
+postgres_entra_admin_name      = "atlas-db-admins"
+entra_client_id                = "00000000-0000-0000-0000-000000000000" # app registration for sign-in
+entra_tenant_id                = "00000000-0000-0000-0000-000000000000"
+github_repository              = "kiru42/atlas-rag"
+github_environment             = "dev"
+enable_private_networking      = false

@@ -1,0 +1,76 @@
+name: Deploy (Azure Container Apps)
+
+# Manual, per environment. Requires the infrastructure from infra/terraform
+# and these GitHub *environment variables* (not secrets — OIDC needs no
+# stored Azure secret): AZURE_CLIENT_ID, AZURE_TENANT_ID,
+# AZURE_SUBSCRIPTION_ID, AZURE_RESOURCE_GROUP, ACR_NAME, WEB_APP_NAME,
+# WORKER_APP_NAME, MIGRATE_JOB_NAME (see `terraform output github_deploy`).
+#
+# Not executed as part of this repository's development: no Azure
+# subscription was used. Treat it as a reviewed template.
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Target environment
+        type: environment
+        required: true
+        default: dev
+
+permissions:
+  contents: read
+  id-token: write # GitHub OIDC token → Microsoft Entra workload identity federation
+
+concurrency:
+  group: deploy-${{ inputs.environment }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: ${{ inputs.environment }}
+    env:
+      TAG: ${{ github.sha }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Azure login (OIDC, no secret)
+        uses: azure/login@v3
+        with:
+          client-id: ${{ vars.AZURE_CLIENT_ID }}
+          tenant-id: ${{ vars.AZURE_TENANT_ID }}
+          subscription-id: ${{ vars.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Build and push images in ACR
+        run: |
+          az acr build --registry "${{ vars.ACR_NAME }}" --image "atlas-web:${TAG}" --file docker/web.Dockerfile .
+          az acr build --registry "${{ vars.ACR_NAME }}" --image "atlas-worker:${TAG}" --file docker/worker.Dockerfile .
+
+      # Forward-only migrations BEFORE the new code runs: every migration must
+      # be compatible with the previous app version (expand → migrate → contract).
+      - name: Run database migrations (Container Apps job)
+        run: |
+          LOGIN_SERVER=$(az acr show --name "${{ vars.ACR_NAME }}" --query loginServer -o tsv)
+          az containerapp job update --name "${{ vars.MIGRATE_JOB_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "${LOGIN_SERVER}/atlas-worker:${TAG}"
+          EXECUTION=$(az containerapp job start --name "${{ vars.MIGRATE_JOB_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query name -o tsv)
+          for i in $(seq 1 60); do
+            STATUS=$(az containerapp job execution show --name "${{ vars.MIGRATE_JOB_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --job-execution-name "$EXECUTION" --query properties.status -o tsv)
+            echo "migration: $STATUS"
+            [ "$STATUS" = "Succeeded" ] && exit 0
+            [ "$STATUS" = "Failed" ] && exit 1
+            sleep 10
+          done
+          exit 1
+
+      - name: Deploy worker, then web
+        run: |
+          LOGIN_SERVER=$(az acr show --name "${{ vars.ACR_NAME }}" --query loginServer -o tsv)
+          az containerapp update --name "${{ vars.WORKER_APP_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "${LOGIN_SERVER}/atlas-worker:${TAG}"
+          az containerapp update --name "${{ vars.WEB_APP_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --image "${LOGIN_SERVER}/atlas-web:${TAG}"
+
+      - name: Smoke test
+        run: |
+          FQDN=$(az containerapp show --name "${{ vars.WEB_APP_NAME }}" --resource-group "${{ vars.AZURE_RESOURCE_GROUP }}" --query properties.configuration.ingress.fqdn -o tsv)
+          for i in $(seq 1 30); do curl -fsS "https://${FQDN}/api/health" && exit 0; sleep 10; done
+          exit 1

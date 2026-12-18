@@ -9,14 +9,14 @@
  * Run evaluation (npm run eval:retrieval) on both models before activating.
  */
 import { parseArgs } from "node:util";
-import pg from "pg";
 import { closePools } from "@/lib/db/pool";
 import { activateModel, coverage, enqueueReembedding, registerModel } from "@/lib/ingestion/embedding-migration";
+import { ownerClient } from "@/lib/db/pool";
 
 const OWNER_URL = process.env.MIGRATION_DATABASE_URL ?? "postgres://atlas_owner:atlas_owner_local@127.0.0.1:55432/atlas";
 
 async function organizations(): Promise<string[]> {
-  const c = new pg.Client({ connectionString: OWNER_URL });
+  const c = ownerClient(OWNER_URL);
   await c.connect();
   try {
     return (await c.query<{ id: string }>("SELECT id FROM organizations ORDER BY slug")).rows.map((r) => r.id);

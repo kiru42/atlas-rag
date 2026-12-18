@@ -13,7 +13,7 @@
 import { createHash } from "node:crypto";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
-import pg from "pg";
+import { ownerClient } from "@/lib/db/pool";
 
 const LOCK_ID = 4_242_001;
 
@@ -26,7 +26,7 @@ export async function runMigrations(
   connectionString: string,
   dir = path.resolve(process.cwd(), "db/migrations"),
 ): Promise<MigrationResult> {
-  const client = new pg.Client({ connectionString });
+  const client = ownerClient(connectionString);
   await client.connect();
   const result: MigrationResult = { applied: [], skipped: [] };
   try {
@@ -69,7 +69,7 @@ export async function runMigrations(
 
 /** Drops every Atlas object. Local development and tests only. */
 export async function resetDatabase(connectionString: string): Promise<void> {
-  const client = new pg.Client({ connectionString });
+  const client = ownerClient(connectionString);
   await client.connect();
   try {
     await client.query(`DROP SCHEMA IF EXISTS analytics CASCADE;

@@ -1,0 +1,13 @@
+node_modules
+.next
+dist
+.data
+.git
+test-results
+playwright-report
+coverage
+infra/terraform/.terraform
+.env
+.env.*
+!.env.example
+*.log

@@ -4,6 +4,7 @@
  * so a double click, a retried HTTP request or two concurrent syncs of the
  * same file can never create two jobs for the same work.
  */
+import { getPool } from "@/lib/db/pool";
 import { captureTraceContext } from "@/lib/telemetry/tracing";
 import type { JobType } from "@/lib/db/schema";
 import type { Tx } from "@/lib/db/tenant";
@@ -56,7 +57,19 @@ export async function insertJob(tx: Tx, spec: JobSpec): Promise<InsertedJob> {
 /** Publishes wake-ups for newly created jobs (after the transaction committed). */
 export async function notifyJobs(jobs: InsertedJob[]): Promise<void> {
   const queue = getQueue();
-  for (const j of jobs.filter((x) => x.created)) {
+  const created = jobs.filter((x) => x.created);
+  for (const j of created) {
     await queue.notify({ jobId: j.jobId, organizationId: j.organizationId, type: j.type });
   }
+  if (queue.driver === "servicebus") await markJobsPublished(created.map((j) => j.jobId));
+}
+
+/**
+ * Broker transports: records that the wake-up message of these queued jobs
+ * was sent, so the reaper re-publishes only jobs whose message was never sent
+ * (src/lib/queue/reaper.ts). The Postgres transport needs no message.
+ */
+export async function markJobsPublished(jobIds: string[]): Promise<void> {
+  if (jobIds.length === 0) return;
+  await getPool("worker").query("SELECT app_mark_jobs_published($1::uuid[])", [jobIds]);
 }

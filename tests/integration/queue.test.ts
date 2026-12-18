@@ -5,9 +5,12 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { getPool } from "@/lib/db/pool";
 import { withTenant, workerContext } from "@/lib/db/tenant";
-import { insertJob } from "@/lib/queue/jobs";
+import { setQueueForTests } from "@/lib/queue";
+import { insertJob, notifyJobs } from "@/lib/queue/jobs";
+import { republishLostJobs } from "@/lib/queue/reaper";
 import { createJobRunner, setJobStage } from "@/lib/queue/runner";
 import { PermanentError, RetryableError } from "@/lib/queue/retry";
+import type { JobQueue, QueueMessage } from "@/lib/queue/types";
 import { drainJobs } from "@/worker/drain";
 import { ownerQuery, principal } from "./helpers";
 
@@ -120,5 +123,114 @@ describe("job runner", () => {
     expect(outcomes).toContainEqual({ status: "skipped", reason: "cancelled" });
     expect(reachedSecondStage).toBe(false);
     expect((await jobRow(job.jobId)).status).toBe("cancelled");
+  });
+});
+
+/** Stand-in for the Service Bus transport: records what would be sent to the broker. */
+function fakeServiceBus() {
+  const sent: QueueMessage[] = [];
+  const queue: JobQueue = {
+    driver: "servicebus",
+    notify: async (m) => {
+      sent.push(m);
+    },
+    consume: async () => {},
+    close: async () => {},
+  };
+  return { queue, sent };
+}
+
+describe("Service Bus reaper during a backlog", () => {
+  afterEach(() => setQueueForTests(undefined));
+
+  it("does not re-publish healthy queued jobs of a backlog (published, merely waiting)", async () => {
+    const sb = fakeServiceBus();
+    setQueueForTests(sb.queue);
+    const jobs = [];
+    for (let i = 0; i < 30; i++) jobs.push(await newJob(5));
+    await notifyJobs(jobs); // one wake-up message each, as after a big sync
+    expect(sb.sent).toHaveLength(30);
+    sb.sent.length = 0;
+    // Catch-up: the messages wait in the broker; the rows stay queued for 10 minutes.
+    await ownerQuery(
+      "UPDATE ingestion_jobs SET run_after = now() - interval '10 minutes' WHERE idempotency_key LIKE 'queue-test:%'",
+    );
+    await republishLostJobs(sb.queue);
+    await republishLostJobs(sb.queue); // the worker runs it every minute
+    const ids = new Set(jobs.map((j) => j.jobId));
+    expect(sb.sent.filter((m) => ids.has(m.jobId))).toHaveLength(0);
+  });
+
+  it("re-publishes, once, a due job whose wake-up message was never sent", async () => {
+    const sb = fakeServiceBus();
+    const lost = await newJob(5); // committed, but the send never happened (crash, broker down)
+    await ownerQuery("UPDATE ingestion_jobs SET run_after = now() - interval '3 minutes' WHERE id = $1", [lost.jobId]);
+    await republishLostJobs(sb.queue);
+    await republishLostJobs(sb.queue);
+    expect(sb.sent.filter((m) => m.jobId === lost.jobId)).toHaveLength(1);
+  });
+
+  it("reclaims a running job whose lease expired, not one whose worker still sends heartbeats", async () => {
+    const sb = fakeServiceBus();
+    const dead = await newJob(5);
+    const alive = await newJob(5);
+    await ownerQuery(
+      "UPDATE ingestion_jobs SET status = 'running', locked_by = 'dead-worker', locked_at = now() - interval '20 minutes' WHERE id = $1",
+      [dead.jobId],
+    );
+    await ownerQuery("UPDATE ingestion_jobs SET status = 'running', locked_by = 'alive', locked_at = now() WHERE id = $1", [
+      alive.jobId,
+    ]);
+    await republishLostJobs(sb.queue);
+    expect(sb.sent.map((m) => m.jobId)).toContain(dead.jobId);
+    expect(sb.sent.map((m) => m.jobId)).not.toContain(alive.jobId);
+    expect(await jobRow(dead.jobId)).toMatchObject({ status: "queued" });
+    expect(await jobRow(alive.jobId)).toMatchObject({ status: "running" });
+  });
+
+  it("keeps the lease of a long job alive with heartbeats, and a reclaimed job's old worker cannot finish it", async () => {
+    const job = await newJob(5);
+    const lockedAt = async () =>
+      (await ownerQuery<{ locked_at: Date }>("SELECT locked_at FROM ingestion_jobs WHERE id = $1", [job.jobId]))[0]!.locked_at;
+    let firstLock: Date | undefined;
+    let refreshedLock: Date | undefined;
+    const runner = createJobRunner(
+      {
+        delete_document: async () => {
+          firstLock = await lockedAt();
+          await new Promise((r) => setTimeout(r, 400));
+          refreshedLock = await lockedAt();
+          // Meanwhile the job is reclaimed and given to another worker.
+          await ownerQuery("UPDATE ingestion_jobs SET status = 'running', locked_by = 'w2' WHERE id = $1", [job.jobId]);
+        },
+      },
+      { heartbeatMs: 50 },
+    );
+    const outcome = await runner({ jobId: job.jobId, organizationId: job.organizationId, type: job.type, traceContext: {} });
+    expect(refreshedLock!.getTime()).toBeGreaterThan(firstLock!.getTime());
+    expect(outcome).toEqual({ status: "completed" }); // the handler returned…
+    expect(await jobRow(job.jobId)).toMatchObject({ status: "running" }); // …but w2 owns the row now
+  });
+
+  it("skips a duplicate delivery while the job is running (no concurrent double processing)", async () => {
+    const job = await newJob(5);
+    let calls = 0;
+    let release!: () => void;
+    const gate = new Promise<void>((r) => (release = r));
+    const runner = createJobRunner({
+      delete_document: async () => {
+        calls += 1;
+        await gate;
+      },
+    });
+    const delivery = { jobId: job.jobId, organizationId: job.organizationId, type: job.type, traceContext: {} };
+    const first = runner(delivery); // Service Bus delivery #1 (job row still `queued`)
+    await new Promise((r) => setTimeout(r, 200)); // #1 has started
+    const duplicate = runner(delivery); // a re-published copy arrives meanwhile
+    await new Promise((r) => setTimeout(r, 200));
+    release();
+    expect(await first).toEqual({ status: "completed" });
+    expect(await duplicate).toMatchObject({ status: "skipped" });
+    expect(calls).toBe(1);
   });
 });

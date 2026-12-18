@@ -8,6 +8,7 @@
 import os from "node:os";
 import { getPool } from "@/lib/db/pool";
 import { log } from "@/lib/telemetry/logger";
+import { JOB_LEASE_SECONDS } from "./runner";
 import type { ConsumeOptions, JobQueue, JobRunner, QueueMessage } from "./types";
 
 export class PostgresJobQueue implements JobQueue {
@@ -39,11 +40,17 @@ export class PostgresJobQueue implements JobQueue {
           }>("SELECT id, organization_id, type, trace_context FROM app_claim_jobs($1, $2, $3)", [
             this.workerId,
             free,
-            this.opts.visibilityTimeoutSeconds ?? 600,
+            this.opts.visibilityTimeoutSeconds ?? JOB_LEASE_SECONDS,
           ]);
           claimed = rows.length;
           for (const row of rows) {
-            const p = run({ jobId: row.id, organizationId: row.organization_id, type: row.type, traceContext: row.trace_context })
+            const p = run({
+              jobId: row.id,
+              organizationId: row.organization_id,
+              type: row.type,
+              traceContext: row.trace_context,
+              claimedBy: this.workerId,
+            })
               .catch((error) => log.error("queue.run_failed", { jobId: row.id, error }))
               .finally(() => inFlight.delete(p));
             inFlight.add(p);

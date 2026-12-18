@@ -7,6 +7,9 @@
  * - Backoff: the runner computes the delay; we *schedule* a new message for
  *   that time and complete the current one (Service Bus redelivery itself is
  *   immediate, so it cannot implement backoff on its own).
+ * - Duplicates (a re-published or redelivered message) are harmless: the
+ *   runner starts only a `queued` job, so a copy that arrives while the job
+ *   runs, or after it finished, is skipped and completed.
  * - Dead letter: exhausted/permanent failures are moved to the queue's
  *   dead-letter sub-queue with a reason, in addition to the job row status.
  *   maxDeliveryCount on the queue (Terraform) is the safety net for crashes.
@@ -18,6 +21,7 @@ import { DefaultAzureCredential } from "@azure/identity";
 import { ServiceBusClient, type ServiceBusReceivedMessage } from "@azure/service-bus";
 import { log } from "@/lib/telemetry/logger";
 import { captureTraceContext } from "@/lib/telemetry/tracing";
+import { markJobsPublished } from "./jobs";
 import type { ConsumeOptions, JobQueue, JobRunner, QueueMessage } from "./types";
 
 export class ServiceBusJobQueue implements JobQueue {
@@ -57,6 +61,7 @@ export class ServiceBusJobQueue implements JobQueue {
           const outcome = await run({ ...body, traceContext });
           if (outcome.status === "retry") {
             await this.notify(body, outcome.delayMs);
+            await markJobsPublished([body.jobId]); // the retry's message is scheduled
             await receiver.completeMessage(msg);
           } else if (outcome.status === "dead_lettered" || outcome.status === "failed") {
             await receiver.deadLetterMessage(msg, {

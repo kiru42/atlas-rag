@@ -237,6 +237,8 @@ export const ingestionJobs = pgTable("ingestion_jobs", {
   runAfter: ts("run_after").notNull().defaultNow(),
   lockedBy: text("locked_by"),
   lockedAt: ts("locked_at"),
+  /** Broker transports: when the wake-up message was sent (migration 0008). */
+  publishedAt: ts("published_at"),
   lastError: text("last_error"),
   payload: meta("payload"),
   traceContext: jsonb("trace_context").$type<Record<string, string>>().notNull().default({}),

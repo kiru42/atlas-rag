@@ -3,7 +3,8 @@
  *
  *   - consumes jobs from the configured queue (Postgres polling or Service Bus);
  *   - schedules connector syncs whose interval elapsed;
- *   - re-publishes queued jobs whose Service Bus message may have been lost;
+ *   - re-publishes jobs whose Service Bus message was lost (never sent, or
+ *     the worker running the job died) — never a healthy backlog;
  *   - purges soft-deleted documents after the organization's retention period;
  *   - exposes /healthz for Container Apps probes;
  *   - shuts down gracefully on SIGTERM (finishes in-flight jobs).
@@ -15,6 +16,7 @@ import { closePools, getPool } from "@/lib/db/pool";
 import { withTenant, workerContext } from "@/lib/db/tenant";
 import { getQueue } from "@/lib/queue";
 import { insertJob, notifyJobs } from "@/lib/queue/jobs";
+import { republishLostJobs } from "@/lib/queue/reaper";
 import { getBlobStore } from "@/lib/storage/blob-store";
 import { log } from "@/lib/telemetry/logger";
 import { startTelemetry } from "@/lib/telemetry/otel";
@@ -36,15 +38,6 @@ async function scheduleDueSyncs(): Promise<void> {
     );
     await notifyJobs([job]);
   }
-}
-
-async function republishStaleJobs(): Promise<void> {
-  const queue = getQueue();
-  if (queue.driver !== "servicebus") return;
-  const { rows } = await getPool("worker").query<{ id: string; organization_id: string; type: never }>(
-    "SELECT id, organization_id, type FROM app_stale_queued_jobs(120)",
-  );
-  for (const j of rows) await queue.notify({ jobId: j.id, organizationId: j.organization_id, type: j.type });
 }
 
 async function purgeExpired(): Promise<void> {
@@ -92,7 +85,7 @@ async function main() {
   health.listen(config.WORKER_HEALTH_PORT, "0.0.0.0");
 
   const periodic = setInterval(() => {
-    Promise.allSettled([scheduleDueSyncs(), republishStaleJobs(), purgeExpired()]).then((results) => {
+    Promise.allSettled([scheduleDueSyncs(), republishLostJobs(queue), purgeExpired()]).then((results) => {
       healthy = results.every((r) => r.status === "fulfilled");
       for (const r of results) if (r.status === "rejected") log.error("worker.periodic_failed", { error: r.reason });
     });

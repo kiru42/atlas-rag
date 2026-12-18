@@ -20,6 +20,12 @@ export interface QueueMessage {
 
 export interface DeliveredJob extends QueueMessage {
   traceContext: Record<string, string>;
+  /**
+   * Postgres transport: the `locked_by` value app_claim_jobs() wrote when this
+   * worker claimed the row. Absent for broker deliveries (Service Bus), which
+   * may start only a `queued` job.
+   */
+  claimedBy?: string;
 }
 
 export type JobOutcome =

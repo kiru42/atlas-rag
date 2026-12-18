@@ -1,0 +1,66 @@
+# Local stack for Atlas. Every port binds to 127.0.0.1 only.
+#
+#   docker compose up -d postgres          # database only (npm run dev on the host)
+#   docker compose --profile app up -d     # database + web + worker containers
+#
+# AI_MODE defaults to "demo": a deterministic, clearly labelled local fixture
+# embedder and an extractive answerer. No AI provider is called in demo mode.
+name: atlas
+
+services:
+  postgres:
+    # pgvector 0.8.7 matches the version offered by Azure Database for
+    # PostgreSQL Flexible Server at the time of writing (see docs/VERSIONS.md).
+    image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    container_name: atlas-postgres
+    environment:
+      POSTGRES_USER: atlas_owner
+      POSTGRES_PASSWORD: atlas_owner_local # local only, never reused elsewhere
+      POSTGRES_DB: atlas
+    ports:
+      - "127.0.0.1:${ATLAS_PG_PORT:-55432}:5432"
+    volumes:
+      - atlas-pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U atlas_owner -d atlas"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    profiles: ["app"]
+    build: { context: ., dockerfile: docker/worker.Dockerfile }
+    container_name: atlas-migrate
+    command: ["node", "dist/migrate.mjs"]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://atlas_owner:atlas_owner_local@postgres:5432/atlas
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  web:
+    profiles: ["app"]
+    build: { context: ., dockerfile: docker/web.Dockerfile }
+    container_name: atlas-web
+    env_file: [.env.docker]
+    ports:
+      - "127.0.0.1:${ATLAS_WEB_PORT:-3200}:3000"
+    volumes:
+      - atlas-blobs:/data/blobs
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+  worker:
+    profiles: ["app"]
+    build: { context: ., dockerfile: docker/worker.Dockerfile }
+    container_name: atlas-worker
+    env_file: [.env.docker]
+    volumes:
+      - atlas-blobs:/data/blobs
+      - ./seed/documents:/app/seed/documents:ro
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
+volumes:
+  atlas-pgdata:
+  atlas-blobs:

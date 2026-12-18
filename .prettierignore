@@ -1,0 +1,12 @@
+node_modules
+.next
+dist
+package-lock.json
+infra/terraform/.terraform
+seed/documents
+tests/fixtures
+eval/reports
+playwright-report
+test-results
+docs
+*.md

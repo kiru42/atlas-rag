@@ -171,3 +171,7 @@ CI ([`.github/workflows/ci.yml`](.github/workflows/ci.yml)) runs lint, typecheck
 - [docs/EVALUATION.md](docs/EVALUATION.md) — dataset, how to run, current results and caveats
 - [docs/SNIPPETS.md](docs/SNIPPETS.md) — topic → `file:line` index for article writers
 - [docs/adr](docs/adr) — architecture decisions
+
+## License
+
+[MIT](LICENSE) © 2026 Kiruban PREMKUMAR

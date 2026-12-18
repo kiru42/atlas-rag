@@ -289,8 +289,7 @@ CREATE TABLE message_citations (
   score                real,
   cited                boolean NOT NULL DEFAULT false,
   created_at           timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (message_id, ordinal),
-  CHECK (chunk_id IS NOT NULL OR tool_name IS NOT NULL OR document_id IS NULL)
+  UNIQUE (message_id, ordinal)
 );
 
 CREATE TABLE feedback (

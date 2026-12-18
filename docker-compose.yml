@@ -13,6 +13,9 @@ services:
     # PostgreSQL Flexible Server at the time of writing (see docs/VERSIONS.md).
     image: pgvector/pgvector:0.8.7-pg18@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
     container_name: atlas-postgres
+    # Local only: don't wait for WAL fsync on every commit (slow VM disks make
+    # small-transaction workloads like ingestion crawl). Never in production.
+    command: ["postgres", "-c", "synchronous_commit=off"]
     environment:
       POSTGRES_USER: atlas_owner
       POSTGRES_PASSWORD: atlas_owner_local # local only, never reused elsewhere

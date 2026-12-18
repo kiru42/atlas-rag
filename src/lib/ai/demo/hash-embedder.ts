@@ -14,7 +14,7 @@ import { contentTerms } from "@/lib/text/terms";
 import { conceptsIn } from "./lexicon";
 
 export const DEMO_EMBEDDING_MODEL_KEY = "demo/hash-ngram-v1/384";
-const DIMENSIONS = 384;
+const DEFAULT_DIMENSIONS = 384;
 
 /** FNV-1a 32-bit hash. */
 function fnv1a(input: string): number {
@@ -28,33 +28,45 @@ function fnv1a(input: string): number {
 
 function addFeature(vector: Float64Array, feature: string, weight: number): void {
   const h = fnv1a(feature);
-  const index = h % DIMENSIONS;
+  const index = h % vector.length;
   // A second hash decides the sign, so collisions cancel out on average.
   const sign = fnv1a(`sign:${feature}`) & 1 ? 1 : -1;
   vector[index]! += sign * weight;
 }
 
-export function hashEmbed(text: string): number[] {
-  const v = new Float64Array(DIMENSIONS);
+/**
+ * @param salt changes every hash → a different, incompatible vector space
+ *   (used to simulate an embedding-model migration in tests and demos).
+ */
+export function hashEmbed(text: string, dimensions = DEFAULT_DIMENSIONS, salt = ""): number[] {
+  const v = new Float64Array(dimensions);
+  const add = (feature: string, weight: number) => addFeature(v, `${salt}${feature}`, weight);
   const terms = contentTerms(text);
   for (const term of terms) {
-    addFeature(v, `w:${term}`, 1);
+    add(`w:${term}`, 1);
     const padded = `^${term}$`;
-    for (let i = 0; i + 3 <= padded.length; i++) addFeature(v, `c:${padded.slice(i, i + 3)}`, 0.25);
+    for (let i = 0; i + 3 <= padded.length; i++) add(`c:${padded.slice(i, i + 3)}`, 0.25);
   }
-  for (const concept of conceptsIn(text)) addFeature(v, `concept:${concept}`, 3);
-  addFeature(v, "bias", 0.01); // never a zero vector (cosine would be undefined)
+  for (const concept of conceptsIn(text)) add(`concept:${concept}`, 3);
+  add("bias", 0.01); // never a zero vector (cosine would be undefined)
   const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
   return Array.from(v, (x) => Number((x / norm).toFixed(6)));
 }
 
 export class DemoHashEmbedder implements EmbeddingProvider {
-  readonly modelKey = DEMO_EMBEDDING_MODEL_KEY;
-  readonly dimensions = DIMENSIONS;
-  readonly label = "DEMO hashed n-gram fixture (not a neural model)";
+  readonly modelKey: string;
+  readonly label: string;
   readonly maxBatchSize = 256;
+  private readonly salt: string;
+
+  /** Keys look like demo/hash-ngram-v<version>/<dimensions>. */
+  constructor(readonly version = 1, readonly dimensions = DEFAULT_DIMENSIONS) {
+    this.modelKey = `demo/hash-ngram-v${version}/${dimensions}`;
+    this.label = `DEMO hashed n-gram fixture v${version} (${dimensions} dims, not a neural model)`;
+    this.salt = version === 1 ? "" : `v${version}|`;
+  }
 
   async embed(texts: string[]): Promise<EmbeddingResult> {
-    return { vectors: texts.map(hashEmbed), tokens: 0 };
+    return { vectors: texts.map((t) => hashEmbed(t, this.dimensions, this.salt)), tokens: 0 };
   }
 }

@@ -6,7 +6,8 @@
  * model, the corpus and the chunking; an absolute threshold must be tuned
  * with the evaluation set, never assumed (see minSimilarity).
  */
-import { getAi } from "@/lib/ai";
+import { getPool } from "@/lib/db/pool";
+import { getQueryEmbedder } from "@/lib/ingestion/embedding-models";
 import type { Principal } from "@/lib/auth/principal";
 import { tenantContextFor } from "@/lib/auth/principal";
 import { withTenant } from "@/lib/db/tenant";
@@ -62,16 +63,18 @@ export interface RetrievalResult {
 
 export async function retrieve(principal: Principal, query: string, options: Partial<RetrievalOptions> = {}): Promise<RetrievalResult> {
   const o = { ...DEFAULT_RETRIEVAL, ...options };
-  const ai = getAi();
   const started = performance.now();
   const timings = { embedMs: 0, vectorMs: 0, keywordMs: 0, totalMs: 0 };
 
   return withSpan("atlas.retrieve", { "atlas.retrieval.strategy": o.strategy, "atlas.retrieval.top_k": o.topK, "atlas.org.id": principal.organizationId }, async (span) => {
     let embedding: number[] | null = null;
     let embeddingTokens = 0;
+    // The active model is read from the database (embedding_models), so a
+    // model cutover switches queries and stored vectors together.
+    const embedder = await getQueryEmbedder(getPool("app"));
     if (o.strategy !== "keyword") {
       const t = performance.now();
-      const r = await withSpan("atlas.embed_query", { "atlas.embedding.model": ai.embedder.modelKey }, () => ai.embedder.embed([query]));
+      const r = await withSpan("atlas.embed_query", { "atlas.embedding.model": embedder.modelKey }, () => embedder.embed([query]));
       embedding = r.vectors[0]!;
       embeddingTokens = r.tokens;
       timings.embedMs = Math.round(performance.now() - t);
@@ -85,8 +88,8 @@ export async function retrieve(principal: Principal, query: string, options: Par
         vector = await withSpan("atlas.vector_search", {}, () =>
           vectorSearch(tx, {
             embedding: embedding!,
-            modelKey: ai.embedder.modelKey,
-            dimensions: ai.embedder.dimensions,
+            modelKey: embedder.modelKey,
+            dimensions: embedder.dimensions,
             k: o.candidatesPerList,
             principals: principal.principals,
             filters: o.filters,
@@ -134,6 +137,6 @@ export async function retrieve(principal: Principal, query: string, options: Par
 
     timings.totalMs = Math.round(performance.now() - started);
     span.setAttributes({ "atlas.retrieval.results": result.length, "atlas.retrieval.document_ids": [...new Set(result.map((c) => c.documentId))].join(",") });
-    return { chunks: result, modelKey: ai.embedder.modelKey, embeddingTokens, timings };
+    return { chunks: result, modelKey: embedder.modelKey, embeddingTokens, timings };
   });
 }

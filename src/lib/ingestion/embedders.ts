@@ -5,7 +5,7 @@
  */
 import { getAi } from "@/lib/ai";
 import { AzureEmbeddingProvider, createAzureClient } from "@/lib/ai/azure/provider";
-import { DEMO_EMBEDDING_MODEL_KEY, DemoHashEmbedder } from "@/lib/ai/demo/hash-embedder";
+import { DemoHashEmbedder } from "@/lib/ai/demo/hash-embedder";
 import type { EmbeddingProvider } from "@/lib/ai/types";
 import { getConfig } from "@/lib/config";
 import { PermanentError } from "@/lib/queue/retry";
@@ -13,7 +13,8 @@ import { PermanentError } from "@/lib/queue/retry";
 export function embedderForModel(modelKey: string): EmbeddingProvider {
   const active = getAi().embedder;
   if (active.modelKey === modelKey) return active;
-  if (modelKey === DEMO_EMBEDDING_MODEL_KEY) return new DemoHashEmbedder();
+  const demo = /^demo\/hash-ngram-v(\d+)\/(\d+)$/.exec(modelKey);
+  if (demo) return new DemoHashEmbedder(Number(demo[1]), Number(demo[2]));
   const m = /^azure\/(.+)\/(\d+)$/.exec(modelKey);
   if (m) {
     const config = getConfig();

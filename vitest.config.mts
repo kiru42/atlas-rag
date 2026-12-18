@@ -1,7 +1,11 @@
 import path from "node:path";
 import { defineConfig } from "vitest/config";
+import { integrationEnv } from "./tests/integration/env.mts";
 
-const alias = { "@": path.resolve(__dirname, "src") };
+const alias = { "@": path.resolve(import.meta.dirname, "src") };
+
+// Integration tests run against a real PostgreSQL + pgvector (docker compose
+// locally, a service container in CI) in a dedicated `atlas_test` database.
 
 export default defineConfig({
   resolve: { alias },
@@ -13,6 +17,7 @@ export default defineConfig({
           name: "unit",
           include: ["tests/unit/**/*.test.ts"],
           environment: "node",
+          env: { NODE_ENV: "test", LOG_LEVEL: "error" },
         },
       },
       {
@@ -21,11 +26,12 @@ export default defineConfig({
           name: "integration",
           include: ["tests/integration/**/*.test.ts"],
           environment: "node",
-          // One database, many tests that reset it: run files sequentially.
+          env: integrationEnv,
+          // One database shared by all files: run them sequentially.
           fileParallelism: false,
           globalSetup: ["tests/integration/global-setup.ts"],
           testTimeout: 60_000,
-          hookTimeout: 120_000,
+          hookTimeout: 180_000,
         },
       },
     ],

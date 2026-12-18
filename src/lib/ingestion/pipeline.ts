@@ -27,7 +27,8 @@ import { log } from "@/lib/telemetry/logger";
 import { withSpan } from "@/lib/telemetry/tracing";
 import { detectLanguage, ftsConfigFor } from "@/lib/text/language";
 import { chunkingFor } from "./defaults";
-import { embedInBatches } from "./embedders";
+import { embedderForModel, embedInBatches } from "./embedders";
+import { writeModels } from "./embedding-models";
 import { extractDocument, SUPPORTED_TYPES, type SupportedMimeType } from "./extract";
 import { sha256, toVectorLiteral } from "./hash";
 
@@ -169,42 +170,57 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
       return { versionId: id, chunkIds: await insertChunks(tx, orgId, documentId, id, chunks, language) };
     });
 
+    let embeddedCount = 0;
+    let reusedCount = 0;
+    let embeddingTokens = 0;
     try {
-      // 4. Embed (children/leaves only; parents are context, not search units).
+      // 4. Embed (children/leaves only; parents are context, not search units)
+      //    with every model that must be written: the active one and, during
+      //    an embedding migration, the one being built (dual write).
       await setJobStage(job, "embedding", { chunks: chunks.length });
       const embeddable = chunks.map((c, i) => ({ c, id: chunkIds[i]! })).filter(({ c }) => c.kind !== "parent");
       const inputs = embeddable.map(({ c }) => buildEmbeddingInput({ documentTitle: title, headingPath: c.headingPath, content: c.content }));
       const inputHashes = inputs.map((t) => sha256(t));
-      const modelKey = ai.embedder.modelKey;
+      const models = await withTenant("worker", ctx, ({ client }) => writeModels(client));
+      if (models.length === 0) throw new PermanentError(`no embedding model registered for AI mode ${ai.mode}`);
 
-      // Reuse vectors of identical inputs already embedded with this model
-      // (typical re-sync: one paragraph changed, the rest did not).
-      const reused = await withTenant("worker", ctx, async ({ client }) => {
-        const r = await client.query<{ input_sha256: string; embedding: string }>(
-          `SELECT DISTINCT ON (input_sha256) input_sha256, embedding::text AS embedding FROM embeddings
-           WHERE model_key = $1 AND input_sha256 = ANY($2::text[])`,
-          [modelKey, inputHashes],
+      const perModel: { modelKey: string; vectors: string[] }[] = [];
+      for (const model of models) {
+        // Reuse vectors of identical inputs already embedded with this model
+        // (typical re-sync: one paragraph changed, the rest did not).
+        const reused = await withTenant("worker", ctx, async ({ client }) => {
+          const r = await client.query<{ input_sha256: string; embedding: string }>(
+            `SELECT DISTINCT ON (input_sha256) input_sha256, embedding::text AS embedding FROM embeddings
+             WHERE model_key = $1 AND input_sha256 = ANY($2::text[])`,
+            [model.key, inputHashes],
+          );
+          return new Map(r.rows.map((row) => [row.input_sha256, row.embedding]));
+        });
+        const missing = inputs.map((t, i) => ({ t, i })).filter(({ i }) => !reused.has(inputHashes[i]!));
+        const fresh = await withSpan("atlas.embed_chunks", { "atlas.embedding.model": model.key, "atlas.embedding.count": missing.length }, () =>
+          embedInBatches(embedderForModel(model.key), missing.map((m) => m.t)),
         );
-        return new Map(r.rows.map((row) => [row.input_sha256, row.embedding]));
-      });
-      const missing = inputs.map((t, i) => ({ t, i })).filter(({ i }) => !reused.has(inputHashes[i]!));
-      const fresh = await withSpan("atlas.embed_chunks", { "atlas.embedding.model": modelKey, "atlas.embedding.count": missing.length }, () =>
-        embedInBatches(ai.embedder, missing.map((m) => m.t)),
-      );
-      const vectorByIndex = new Map<number, string>();
-      missing.forEach((m, k) => vectorByIndex.set(m.i, toVectorLiteral(fresh.vectors[k]!)));
-      inputHashes.forEach((h, i) => {
-        if (!vectorByIndex.has(i)) vectorByIndex.set(i, reused.get(h)!);
-      });
+        const vectors = new Map<number, string>();
+        missing.forEach((m, k) => vectors.set(m.i, toVectorLiteral(fresh.vectors[k]!)));
+        inputHashes.forEach((h, i) => {
+          if (!vectors.has(i)) vectors.set(i, reused.get(h)!);
+        });
+        perModel.push({ modelKey: model.key, vectors: embeddable.map((_, i) => vectors.get(i)!) });
+        embeddedCount += missing.length;
+        reusedCount += embeddable.length - missing.length;
+        embeddingTokens += fresh.tokens;
+      }
 
       // 5. Index: write vectors, then atomically switch the live version.
-      await setJobStage(job, "indexing", { embedded: missing.length, reusedEmbeddings: embeddable.length - missing.length });
+      await setJobStage(job, "indexing", { embedded: embeddedCount, reusedEmbeddings: reusedCount });
       await withTenant("worker", ctx, async (tx) => {
-        await tx.client.query(
-          `INSERT INTO embeddings (chunk_id, model_key, organization_id, document_id, embedding, input_sha256)
-           SELECT e.chunk_id, $1, $2, $3, e.v::vector, e.h FROM unnest($4::uuid[], $5::text[], $6::text[]) AS e(chunk_id, v, h)`,
-          [modelKey, orgId, documentId, embeddable.map((e) => e.id), embeddable.map((_, i) => vectorByIndex.get(i)!), inputHashes],
-        );
+        for (const m of perModel) {
+          await tx.client.query(
+            `INSERT INTO embeddings (chunk_id, model_key, organization_id, document_id, embedding, input_sha256)
+             SELECT e.chunk_id, $1, $2, $3, e.v::vector, e.h FROM unnest($4::uuid[], $5::text[], $6::text[]) AS e(chunk_id, v, h)`,
+            [m.modelKey, orgId, documentId, embeddable.map((e) => e.id), m.vectors, inputHashes],
+          );
+        }
         // Lock the document row: two versions of one document cannot be
         // published concurrently.
         await tx.client.query("SELECT 1 FROM documents WHERE id = $1 FOR UPDATE", [documentId]);
@@ -229,18 +245,11 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
         await tx.client.query(
           `INSERT INTO audit_logs (organization_id, actor_type, action, target_type, target_id, details)
            VALUES ($1, 'worker', 'document.indexed', 'document', $2, $3)`,
-          [orgId, documentId, JSON.stringify({ versionId, chunks: chunks.length, embedded: missing.length, model: modelKey })],
+          [orgId, documentId, JSON.stringify({ versionId, chunks: chunks.length, embedded: embeddedCount, models: perModel.map((m) => m.modelKey) })],
         );
       });
 
-      const result: IngestResult = {
-        outcome: "indexed",
-        versionId,
-        chunks: chunks.length,
-        embedded: missing.length,
-        reusedEmbeddings: embeddable.length - missing.length,
-        embeddingTokens: fresh.tokens,
-      };
+      const result: IngestResult = { outcome: "indexed", versionId, chunks: chunks.length, embedded: embeddedCount, reusedEmbeddings: reusedCount, embeddingTokens };
       span.setAttributes({ "atlas.ingest.outcome": "indexed", "atlas.ingest.chunks": result.chunks, "atlas.ingest.embedded": result.embedded });
       log.info("ingest.indexed", { documentId, versionId, chunks: result.chunks, embedded: result.embedded, reused: result.reusedEmbeddings });
       return result;

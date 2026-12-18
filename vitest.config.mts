@@ -2,7 +2,12 @@ import path from "node:path";
 import { defineConfig } from "vitest/config";
 import { integrationEnv } from "./tests/integration/env.mts";
 
-const alias = { "@": path.resolve(import.meta.dirname, "src") };
+const alias = {
+  "@": path.resolve(import.meta.dirname, "src"),
+  // `import "server-only"` guards modules against client bundles; Next.js
+  // resolves it itself. Outside Next (tests) it is the package's no-op entry.
+  "server-only": path.resolve(import.meta.dirname, "node_modules/next/dist/compiled/server-only/empty.js"),
+};
 
 // Integration tests run against a real PostgreSQL + pgvector (docker compose
 // locally, a service container in CI) in a dedicated `atlas_test` database.

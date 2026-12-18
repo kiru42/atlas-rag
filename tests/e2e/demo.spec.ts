@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { expect, test, type Page } from "@playwright/test";
 
 /**
@@ -92,6 +94,27 @@ test("rejects an invalid upload with a clear message", async ({ page }) => {
   await page.getByTestId("upload-submit").click();
   await expect(page.getByTestId("upload-results")).toContainText("fake.pdf");
   await expect(page.getByTestId("upload-results")).not.toContainText("queued");
+});
+
+test("a document whose ingestion fails is shown as failed with its error, not pending", async ({ page }) => {
+  await login(page, "alice@contoso.example");
+  await page.goto("/admin/documents");
+  await page.getByTestId("upload-input").setInputFiles({
+    name: "scanned-invoice.pdf",
+    mimeType: "application/pdf",
+    buffer: readFileSync(path.resolve("tests/fixtures/extraction/scanned-no-text.pdf")),
+  });
+  await page.getByTestId("upload-principals").fill("org:all");
+  await page.getByTestId("upload-submit").click();
+  await expect(page.getByTestId("upload-results")).toContainText("queued for ingestion");
+
+  // The worker fails the job (no text layer, OCR disabled): the row must say so.
+  await expect(async () => {
+    await page.goto("/admin/documents");
+    const row = page.getByTestId("document-row").filter({ hasText: "scanned-invoice" }).first();
+    await expect(row.getByTestId("document-status")).toHaveText("failed");
+    await expect(row.getByTestId("document-error")).toContainText("no text layer");
+  }).toPass({ timeout: 45_000, intervals: [1_000, 2_000] });
 });
 
 test("a user outside the hr group cannot see HR-only documents", async ({ page, request }) => {

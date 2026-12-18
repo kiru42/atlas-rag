@@ -4,8 +4,8 @@
 import { syncDataSource } from "@/lib/connectors/sync";
 import { withTenant, workerContext } from "@/lib/db/tenant";
 import { embedderForModel } from "@/lib/ingestion/embedders";
-import { deleteDocument, ingestDocument, reembedDocument } from "@/lib/ingestion/pipeline";
-import { createJobRunner, setJobStage, type JobHandler } from "@/lib/queue/runner";
+import { deleteDocument, ingestDocument, markIngestFailed, reembedDocument } from "@/lib/ingestion/pipeline";
+import { createJobRunner, setJobStage, type JobHandler, type JobRow } from "@/lib/queue/runner";
 import { PermanentError } from "@/lib/queue/retry";
 
 export const handlers: Record<string, JobHandler> = {
@@ -43,6 +43,11 @@ export const handlers: Record<string, JobHandler> = {
   },
 };
 
+/** Per job type: what a terminal failure means for the data it was working on. */
+async function onFinalFailure(job: JobRow, error: string): Promise<void> {
+  if (job.type === "ingest_document") await markIngestFailed(job, error);
+}
+
 export function createRunner(options?: Parameters<typeof createJobRunner>[1]) {
-  return createJobRunner(handlers, options);
+  return createJobRunner(handlers, { onFinalFailure, ...options });
 }

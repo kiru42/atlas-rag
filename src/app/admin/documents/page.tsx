@@ -87,10 +87,19 @@ export default async function AdminDocumentsPage() {
                   {d.sourceKind} · {d.mimeType.split("/").pop()}
                   {d.language ? ` · ${d.language}` : ""}
                 </TableCell>
-                <TableCell>
-                  <Badge variant={d.status === "active" ? "secondary" : d.status === "failed" ? "destructive" : "outline"}>
+                <TableCell className="max-w-56">
+                  <Badge
+                    data-testid="document-status"
+                    variant={d.status === "active" ? "secondary" : d.status === "failed" ? "destructive" : "outline"}
+                  >
                     {d.status}
                   </Badge>
+                  {d.lastError && (
+                    <p data-testid="document-error" className="mt-1 text-xs whitespace-normal text-destructive">
+                      {d.status === "active" ? "Last update failed, previous version still served: " : "Ingestion failed: "}
+                      {d.lastError}
+                    </p>
+                  )}
                 </TableCell>
                 <TableCell className="text-xs">{d.versionNumber ? `v${d.versionNumber}` : "—"}</TableCell>
                 <TableCell className="tabular-nums">{d.chunks}</TableCell>

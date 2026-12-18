@@ -339,6 +339,31 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
   });
 }
 
+/**
+ * Terminal failure of an ingestion job (permanent error, or retries
+ * exhausted). A document that never had a live version leaves `pending` for
+ * `failed`; a document with a live version keeps serving it (`active`) — the
+ * failed update is visible to admins through the job's error.
+ */
+export async function markIngestFailed(job: JobRow, error: string): Promise<void> {
+  if (!job.document_id) return;
+  await withTenant("worker", workerContext(job.organization_id), async ({ client }) => {
+    const r = await client.query(
+      "UPDATE documents SET status = 'failed' WHERE id = $1 AND status = 'pending' AND current_version_id IS NULL",
+      [job.document_id],
+    );
+    await client.query(
+      `INSERT INTO audit_logs (organization_id, actor_type, action, target_type, target_id, details)
+       VALUES ($1, 'worker', 'document.ingest_failed', 'document', $2, $3)`,
+      [
+        job.organization_id,
+        job.document_id,
+        JSON.stringify({ jobId: job.id, error: error.slice(0, 500), markedFailed: r.rowCount === 1 }),
+      ],
+    );
+  });
+}
+
 async function refreshUnchanged(orgId: string, documentId: string, payload: IngestPayload): Promise<void> {
   await withTenant("worker", workerContext(orgId), async (tx) => {
     if (payload.principals) await replacePermissions(tx, orgId, documentId, payload.principals);

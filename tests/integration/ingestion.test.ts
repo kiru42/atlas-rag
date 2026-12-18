@@ -2,7 +2,10 @@
  * Document lifecycle through the real pipeline: upload twice, update,
  * partial (in-progress) versions, deletion, re-upload after deletion.
  */
+import { readFile } from "node:fs/promises";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
+import { listDocuments } from "@/lib/admin/queries";
 import { tenantContextFor } from "@/lib/auth/principal";
 import { withTenant } from "@/lib/db/tenant";
 import { registerUpload, UploadValidationError } from "@/lib/ingestion/upload";
@@ -143,5 +146,71 @@ describe("ingestion lifecycle", () => {
     await expect(
       registerUpload(bob, { filename: "x.md", bytes: enc("# x\n\nhello world text"), principals: [] }),
     ).rejects.toThrow(/admin/);
+  });
+});
+
+describe("terminal ingestion failures", () => {
+  const scanned = () => readFile(path.resolve(__dirname, "../fixtures/extraction/scanned-no-text.pdf"));
+  const docRow = async (id: string) =>
+    (await ownerQuery<{ status: string }>("SELECT status FROM documents WHERE id = $1", [id]))[0]!;
+
+  it("marks a new document failed (not pending forever) and shows the error to admins", async () => {
+    const alice = await principal("alice@contoso.example");
+    const up = await registerUpload(alice, {
+      filename: "scanned-contract.pdf",
+      bytes: new Uint8Array(await scanned()),
+      principals: ["org:all"],
+    });
+    const outcomes = await run();
+    expect(outcomes).toContainEqual(expect.objectContaining({ status: "failed" }));
+    expect((await docRow(up.documentId)).status).toBe("failed");
+    const listed = (await listDocuments(alice)).find((d) => d.id === up.documentId);
+    expect(listed).toMatchObject({ status: "failed", lastError: expect.stringContaining("no text layer") });
+  });
+
+  it("marks a document failed when its job is dead-lettered after exhausting retries", async () => {
+    const alice = await principal("alice@contoso.example");
+    const up = await registerUpload(alice, {
+      filename: "lost-blob.md",
+      bytes: enc("# Lost blob\n\nThe LOST-4410 blob vanished from storage before ingestion.\n"),
+      principals: ["org:all"],
+    });
+    // The stored bytes disappeared (retryable I/O error) and this was the last attempt.
+    await ownerQuery(
+      'UPDATE ingestion_jobs SET max_attempts = 1, payload = payload || \'{"blobUri": "local://missing/lost-blob"}\'::jsonb WHERE id = $1',
+      [up.jobId],
+    );
+    const outcomes = await run();
+    expect(outcomes).toContainEqual(expect.objectContaining({ status: "dead_lettered" }));
+    expect((await docRow(up.documentId)).status).toBe("failed");
+  });
+
+  it("keeps the previous version serving when an update fails, and shows the failure to admins", async () => {
+    const alice = await principal("alice@contoso.example");
+    const good = await registerUpload(alice, {
+      filename: "gym-policy.md",
+      bytes: enc("# Gym Policy\n\nThe GYM-5520 badge opens the gym from 6:00 to 22:00.\n"),
+      principals: ["org:all"],
+    });
+    await run();
+    expect((await docRow(good.documentId)).status).toBe("active");
+
+    const broken = await registerUpload(alice, {
+      filename: "gym-policy.md",
+      bytes: enc("   \n\n   \n"),
+      principals: ["org:all"],
+    });
+    expect(broken.documentId).toBe(good.documentId);
+    await run();
+    expect((await docRow(good.documentId)).status).toBe("active"); // v1 still serves
+    const david = await principal("david@contoso.example");
+    const r = await retrieve(david, "GYM-5520 gym badge", { strategy: "keyword", topK: 3 });
+    expect(r.chunks[0]?.documentId).toBe(good.documentId);
+    const listed = (await listDocuments(alice)).find((d) => d.id === good.documentId);
+    expect(listed).toMatchObject({
+      status: "active",
+      versionNumber: 1,
+      lastError: expect.stringContaining("no extractable text"),
+    });
   });
 });

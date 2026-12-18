@@ -90,6 +90,8 @@ export interface AdminDocument {
   versionNumber: number | null;
   versionStatus: string | null;
   chunks: number;
+  /** Error of the latest ingestion job when it ended in failure (the live version, if any, still serves). */
+  lastError: string | null;
   updatedAt: string;
 }
 
@@ -106,16 +108,22 @@ export async function listDocuments(principal: Principal): Promise<AdminDocument
       version_number: number | null;
       version_status: string | null;
       chunks: number;
+      last_error: string | null;
       updated_at: Date;
     }>(
       `SELECT d.id, d.title, s.kind, d.mime_type, d.status, d.language,
               (SELECT array_agg(p.principal ORDER BY p.principal) FROM document_permissions p WHERE p.document_id = d.id) AS principals,
               v.version_number, v.status AS version_status,
               (SELECT count(*)::int FROM document_chunks c WHERE c.document_version_id = d.current_version_id) AS chunks,
+              CASE WHEN j.status IN ('failed', 'dead_lettered') THEN j.last_error END AS last_error,
               d.updated_at
        FROM documents d
        JOIN data_sources s ON s.id = d.data_source_id
        LEFT JOIN document_versions v ON v.id = d.current_version_id
+       LEFT JOIN LATERAL (
+         SELECT status, last_error FROM ingestion_jobs
+          WHERE document_id = d.id AND type = 'ingest_document' ORDER BY created_at DESC LIMIT 1
+       ) j ON true
        ORDER BY d.updated_at DESC LIMIT 500`,
     );
     return r.rows.map((x) => ({
@@ -129,6 +137,7 @@ export async function listDocuments(principal: Principal): Promise<AdminDocument
       versionNumber: x.version_number,
       versionStatus: x.version_status,
       chunks: x.chunks,
+      lastError: x.last_error,
       updatedAt: x.updated_at.toISOString(),
     }));
   });

@@ -50,6 +50,12 @@ export interface RunnerOptions {
   random?: () => number;
   /** How often a running job refreshes its lease (`locked_at`). */
   heartbeatMs?: number;
+  /**
+   * Called once a job ends for good (failed or dead-lettered), so the work it
+   * represents can reflect it (e.g. a document no longer shown as pending).
+   * Errors are logged, never thrown.
+   */
+  onFinalFailure?: (job: JobRow, error: string) => Promise<void>;
 }
 
 /**
@@ -142,6 +148,9 @@ export function createJobRunner(handlers: Record<string, JobHandler>, options: R
           ),
         );
         log.error(`job.${status}`, { jobId: job.id, type: job.type, attempt: job.attempts, error: message });
+        await options
+          .onFinalFailure?.(job, message)
+          .catch((e) => log.error("job.final_failure_hook_failed", { jobId: job.id, error: e }));
         return { status, error: message };
       }
     };

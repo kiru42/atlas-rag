@@ -1,0 +1,93 @@
+{
+  "_comment": "FIXTURES shaped like Microsoft Graph v1.0 driveItem delta / permissions responses. Fictional data.",
+  "delta1": {
+    "value": [
+      {
+        "id": "01ABC",
+        "name": "Travel Policy.docx",
+        "eTag": "\"{A1},3\"",
+        "cTag": "\"c:{A1},3\"",
+        "webUrl": "https://contoso.sharepoint.com/sites/hr/Shared%20Documents/Travel%20Policy.docx",
+        "lastModifiedDateTime": "2026-12-01T09:00:00Z",
+        "file": {
+          "mimeType": "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        }
+      },
+      {
+        "id": "01DIR",
+        "name": "Archive",
+        "folder": {
+          "childCount": 2
+        }
+      }
+    ],
+    "@odata.nextLink": "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=page2"
+  },
+  "delta2": {
+    "value": [
+      {
+        "id": "01OLD",
+        "name": "Old policy.pdf",
+        "deleted": {
+          "state": "deleted"
+        }
+      },
+      {
+        "id": "01PNG",
+        "name": "diagram.png",
+        "file": {
+          "mimeType": "image/png"
+        }
+      }
+    ],
+    "@odata.deltaLink": "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=final"
+  },
+  "permissions": {
+    "value": [
+      {
+        "id": "p1",
+        "roles": [
+          "read"
+        ],
+        "grantedToV2": {
+          "group": {
+            "id": "5c1e7d1a-0000-4000-8000-00000000hr01",
+            "displayName": "HR"
+          }
+        }
+      },
+      {
+        "id": "p2",
+        "roles": [
+          "write"
+        ],
+        "grantedToV2": {
+          "user": {
+            "id": "7f6b2a10-0000-4000-8000-0000000user1",
+            "displayName": "Alice"
+          }
+        }
+      },
+      {
+        "id": "p3",
+        "roles": [
+          "read"
+        ],
+        "link": {
+          "scope": "organization",
+          "type": "view"
+        }
+      },
+      {
+        "id": "p4",
+        "roles": [
+          "read"
+        ],
+        "link": {
+          "scope": "anonymous",
+          "type": "view"
+        }
+      }
+    ]
+  }
+}

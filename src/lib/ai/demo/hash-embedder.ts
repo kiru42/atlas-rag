@@ -42,7 +42,7 @@ export function hashEmbed(text: string): number[] {
     const padded = `^${term}$`;
     for (let i = 0; i + 3 <= padded.length; i++) addFeature(v, `c:${padded.slice(i, i + 3)}`, 0.25);
   }
-  for (const concept of conceptsIn(text)) addFeature(v, `concept:${concept}`, 2.5);
+  for (const concept of conceptsIn(text)) addFeature(v, `concept:${concept}`, 3);
   addFeature(v, "bias", 0.01); // never a zero vector (cosine would be undefined)
   const norm = Math.sqrt(v.reduce((s, x) => s + x * x, 0));
   return Array.from(v, (x) => Number((x / norm).toFixed(6)));

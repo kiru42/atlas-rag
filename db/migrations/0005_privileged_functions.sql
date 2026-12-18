@@ -25,13 +25,14 @@ GRANT EXECUTE ON FUNCTION app_resolve_login(text, text) TO atlas_app_role;
 -- Queue claim for the Postgres-backed queue (worker role).
 --  * FOR UPDATE SKIP LOCKED lets N workers poll concurrently without blocking.
 --  * Jobs stuck in `running` longer than the visibility timeout (crashed
---    worker) are claimed again; attempts keeps counting so a poison job still
---    ends up dead-lettered.
+--    worker) are claimed again. `attempts` is incremented when the job actually
+--    starts (src/lib/queue/runner.ts), so a poison job still ends up
+--    dead-lettered after max_attempts.
 CREATE OR REPLACE FUNCTION app_claim_jobs(p_worker text, p_limit integer, p_visibility_seconds integer)
 RETURNS TABLE (id uuid, organization_id uuid, type text, attempts integer, max_attempts integer, trace_context jsonb)
 LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
   UPDATE ingestion_jobs j
-     SET status = 'running', locked_by = p_worker, locked_at = now(), attempts = j.attempts + 1
+     SET status = 'running', locked_by = p_worker, locked_at = now()
    WHERE j.id IN (
      SELECT c.id FROM ingestion_jobs c
       WHERE (c.status = 'queued' AND c.run_after <= now())
@@ -44,6 +45,20 @@ LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path = public, pg_temp AS $$
 $$;
 REVOKE ALL ON FUNCTION app_claim_jobs(text, integer, integer) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app_claim_jobs(text, integer, integer) TO atlas_worker_role;
+
+-- Service Bus mode: queued jobs whose wake-up message may have been lost
+-- (e.g. the broker was unreachable right after the database commit).
+-- The worker re-publishes them; duplicates are harmless because job state
+-- lives in ingestion_jobs and the runner ignores finished jobs.
+CREATE OR REPLACE FUNCTION app_stale_queued_jobs(p_older_than_seconds integer)
+RETURNS TABLE (id uuid, organization_id uuid, type text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public, pg_temp AS $$
+  SELECT j.id, j.organization_id, j.type FROM ingestion_jobs j
+  WHERE j.status = 'queued' AND j.run_after < now() - make_interval(secs => p_older_than_seconds)
+  ORDER BY j.run_after LIMIT 500
+$$;
+REVOKE ALL ON FUNCTION app_stale_queued_jobs(integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app_stale_queued_jobs(integer) TO atlas_worker_role;
 
 -- Scheduler: data sources whose sync interval elapsed and that have no sync in
 -- flight (worker role).

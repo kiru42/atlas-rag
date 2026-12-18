@@ -22,7 +22,6 @@ export const DEMO_CONCEPTS: Record<string, RegExp> = {
   architecture: /\b(adr|architecture decisions?|decisions? d.architecture|architecture)\b/,
   equipment: /\b(laptops?|ordinateurs? portables?|equipment|equipement|monitors?|ecrans?)\b/,
   release: /\b(releases?|blockers?|bloquants?|livraisons?)\b/,
-  policy: /\b(polic(?:y|ies)|politiques?|charte|reglement)\b/,
 };
 
 export function conceptsIn(text: string): string[] {

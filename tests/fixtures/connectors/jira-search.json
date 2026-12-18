@@ -1,0 +1,139 @@
+{
+  "_comment": "FIXTURE shaped like GET /rest/api/3/search/jql (Jira Cloud REST v3). Fictional data.",
+  "isLast": true,
+  "issues": [
+    {
+      "id": "11423",
+      "key": "ATL-1423",
+      "self": "https://contoso-demo.atlassian.net/rest/api/3/issue/ATL-1423",
+      "fields": {
+        "summary": "SSO login loop on Safari 19 after Entra ID sign-in",
+        "status": {
+          "name": "Open",
+          "statusCategory": {
+            "key": "new",
+            "name": "To Do"
+          }
+        },
+        "priority": {
+          "name": "Highest"
+        },
+        "assignee": {
+          "displayName": "Identity team"
+        },
+        "fixVersions": [
+          {
+            "name": "2.4"
+          }
+        ],
+        "updated": "2026-12-16T09:12:00.000+0100"
+      }
+    },
+    {
+      "id": "11431",
+      "key": "ATL-1431",
+      "self": "https://contoso-demo.atlassian.net/rest/api/3/issue/ATL-1431",
+      "fields": {
+        "summary": "Ingestion worker memory grows above 2 GB on PDFs larger than 50 MB",
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate",
+            "name": "In Progress"
+          }
+        },
+        "priority": {
+          "name": "Highest"
+        },
+        "assignee": {
+          "displayName": "Platform team"
+        },
+        "fixVersions": [
+          {
+            "name": "2.4"
+          }
+        ],
+        "updated": "2026-12-17T15:40:00.000+0100"
+      }
+    },
+    {
+      "id": "11440",
+      "key": "ATL-1440",
+      "self": "https://contoso-demo.atlassian.net/rest/api/3/issue/ATL-1440",
+      "fields": {
+        "summary": "Missing French translations in the evaluation dashboard",
+        "status": {
+          "name": "In Progress",
+          "statusCategory": {
+            "key": "indeterminate",
+            "name": "In Progress"
+          }
+        },
+        "priority": {
+          "name": "Medium"
+        },
+        "assignee": {
+          "displayName": "Frontend team"
+        },
+        "fixVersions": [
+          {
+            "name": "2.4"
+          }
+        ],
+        "updated": "2026-12-15T11:05:00.000+0100"
+      }
+    },
+    {
+      "id": "11398",
+      "key": "ATL-1398",
+      "self": "https://contoso-demo.atlassian.net/rest/api/3/issue/ATL-1398",
+      "fields": {
+        "summary": "Duplicate chunks after re-upload",
+        "status": {
+          "name": "Done",
+          "statusCategory": {
+            "key": "done",
+            "name": "Done"
+          }
+        },
+        "priority": {
+          "name": "High"
+        },
+        "assignee": {
+          "displayName": "Platform team"
+        },
+        "fixVersions": [
+          {
+            "name": "2.4"
+          }
+        ],
+        "updated": "2026-12-02T17:30:00.000+0100"
+      }
+    },
+    {
+      "id": "11452",
+      "key": "ATL-1452",
+      "self": "https://contoso-demo.atlassian.net/rest/api/3/issue/ATL-1452",
+      "fields": {
+        "summary": "Add Confluence attachment ingestion",
+        "status": {
+          "name": "Open",
+          "statusCategory": {
+            "key": "new",
+            "name": "To Do"
+          }
+        },
+        "priority": {
+          "name": "Low"
+        },
+        "assignee": null,
+        "fixVersions": [
+          {
+            "name": "2.5"
+          }
+        ],
+        "updated": "2026-12-11T10:00:00.000+0100"
+      }
+    }
+  ]
+}

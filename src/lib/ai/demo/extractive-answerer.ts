@@ -1,13 +1,16 @@
 /**
  * ⚠ DEMO FIXTURE — extractive answerer. No language model is involved.
  *
- * It selects the evidence sentences that best overlap the question (word
- * stems + demo lexicon concepts), copies them verbatim with their [n]
- * citation, and streams the result word by word so the UI behaves like a real
- * streaming model. If nothing overlaps enough it abstains. Output quality is
- * intentionally modest: the point is to exercise the full pipeline offline.
+ * 1. Score each evidence item by lexical overlap with the question (word
+ *    stems of title, section and text, plus demo-lexicon concepts).
+ * 2. Keep the best items (tool results always qualify: they were computed for
+ *    this exact question).
+ * 3. Copy their most relevant sentences VERBATIM with an [n] citation.
+ * 4. Abstain when nothing overlaps enough.
+ * The text is streamed word by word so the UI behaves like a real model.
+ * Quality is intentionally modest; it exists to run the full pipeline offline.
  */
-import type { AnswerGenerator, AnswerStream, GenerationInput } from "@/lib/ai/types";
+import type { AnswerGenerator, AnswerStream, EvidenceItem, GenerationInput } from "@/lib/ai/types";
 import { contentTerms } from "@/lib/text/terms";
 import { conceptsIn } from "./lexicon";
 
@@ -19,46 +22,55 @@ const ABSTAIN = {
 };
 const INTRO = { en: "From the authorized sources:", fr: "D'après les sources autorisées :" };
 
-interface Candidate {
-  sentence: string;
-  ordinal: number;
-  score: number;
-  position: number;
-}
-
+/** Prose sentences only: headings, table rows and code fences are skipped. */
 function sentencesOf(text: string): string[] {
   return text
     .split(/\n+/)
-    .map((l) => l.replace(/^\s*(?:[-*+]|\d+\.|#+)\s*/, "").replace(/\*\*/g, "").trim())
-    .flatMap((l) => l.split(/(?<=[.!?])\s+/))
+    .filter((l) => !/^\s*(#|\||```|---)/.test(l))
+    .map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/\*\*/g, "").trim())
+    .flatMap((l) => l.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/u))
     .map((s) => s.trim())
-    .filter((s) => s.split(/\s+/).length >= 4 && !s.startsWith("|") && !s.startsWith("```"));
+    .filter((s) => s.split(/\s+/).length >= 4);
 }
 
-export function composeExtractiveAnswer(input: GenerationInput, maxSentences = 3): string {
+/** Stems too generic to signal relevance on their own ("policy", "company"...). */
+const GENERIC = new Set(["polici", "politi", "docume", "proced", "compan", "employ", "contos", "inform", "guide", "rules"]);
+
+function overlap(queryTerms: Set<string>, queryConcepts: Set<string>, text: string): number {
+  const terms = new Set(contentTerms(text));
+  const hits = [...queryTerms].filter((t) => terms.has(t)).reduce((s, t) => s + (GENERIC.has(t) ? 0.25 : 1), 0);
+  const concepts = conceptsIn(text).filter((c) => queryConcepts.has(c)).length;
+  return hits + concepts;
+}
+
+export function composeExtractiveAnswer(input: GenerationInput, maxItems = 2, maxSentencesPerItem = 2): string {
   const queryTerms = new Set(contentTerms(input.question));
   const queryConcepts = new Set(conceptsIn(input.question));
-  const candidates: Candidate[] = [];
+  const specific = [...queryTerms].filter((t) => !GENERIC.has(t)).length;
+  const threshold = Math.max(1, Math.ceil(0.5 * specific));
 
-  for (const e of input.evidence) {
-    sentencesOf(e.content).forEach((sentence, position) => {
-      const terms = new Set(contentTerms(sentence));
-      const termHits = [...queryTerms].filter((t) => terms.has(t)).length;
-      const conceptHits = conceptsIn(sentence).filter((c) => queryConcepts.has(c)).length;
-      // Tool results are computed facts for this exact question: always relevant.
-      const toolBonus = e.kind === "tool" ? 3 : 0;
-      candidates.push({ sentence, ordinal: e.ordinal, score: termHits + 1.5 * conceptHits + toolBonus, position });
-    });
+  const scored = input.evidence.map((e: EvidenceItem) => ({
+    e,
+    score: overlap(queryTerms, queryConcepts, `${e.label}\n${e.headingPath ?? ""}\n${e.content}`),
+  }));
+  const tools = scored.filter((s) => s.e.kind === "tool");
+  const chunks = scored
+    .filter((s) => s.e.kind === "chunk" && s.score >= threshold)
+    .sort((a, b) => b.score - a.score || a.e.ordinal - b.e.ordinal)
+    .slice(0, maxItems);
+
+  const lines: string[] = [];
+  for (const { e } of [...tools, ...chunks]) {
+    const sentences = sentencesOf(e.content);
+    if (sentences.length === 0) continue;
+    const ranked = sentences
+      .map((s, position) => ({ s, position, score: overlap(queryTerms, queryConcepts, s) }))
+      .sort((a, b) => b.score - a.score || a.position - b.position);
+    const limit = e.kind === "tool" ? 3 : maxSentencesPerItem;
+    const picked = (ranked[0]!.score > 0 ? ranked.filter((r) => r.score > 0) : ranked).slice(0, limit).sort((a, b) => a.position - b.position);
+    for (const { s } of picked) lines.push(`- ${s.replace(/[.:;]?$/, "")} [${e.ordinal}].`);
   }
-
-  const threshold = Math.max(2, Math.ceil(queryTerms.size * 0.34));
-  const picked = candidates
-    .filter((c) => c.score >= threshold)
-    .sort((a, b) => b.score - a.score || a.ordinal - b.ordinal || a.position - b.position)
-    .slice(0, maxSentences);
-
-  if (picked.length === 0) return ABSTAIN[input.language];
-  const lines = picked.map((c) => `- ${c.sentence.replace(/[.:;]?$/, ".").replace(/\.$/, ` [${c.ordinal}].`)}`);
+  if (lines.length === 0) return ABSTAIN[input.language];
   return `${INTRO[input.language]}\n\n${lines.join("\n")}`;
 }
 

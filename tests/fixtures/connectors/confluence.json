@@ -1,0 +1,90 @@
+{
+  "_comment": "FIXTURES shaped like Confluence Cloud REST v2/v1 responses. Fictional data.",
+  "spaces": {
+    "results": [
+      {
+        "id": "98305",
+        "key": "ENG",
+        "name": "Engineering"
+      }
+    ],
+    "_links": {
+      "base": "https://contoso-demo.atlassian.net/wiki"
+    }
+  },
+  "pagesPage1": {
+    "results": [
+      {
+        "id": "1001",
+        "title": "Incident response guide",
+        "status": "current",
+        "parentId": null,
+        "version": {
+          "number": 7,
+          "createdAt": "2026-11-02T10:00:00.000Z"
+        },
+        "_links": {
+          "webui": "/spaces/ENG/pages/1001/Incident+response+guide"
+        }
+      }
+    ],
+    "_links": {
+      "next": "/wiki/api/v2/spaces/98305/pages?limit=50&status=current&cursor=abc"
+    }
+  },
+  "pagesPage2": {
+    "results": [
+      {
+        "id": "1002",
+        "title": "Architecture review checklist",
+        "status": "current",
+        "parentId": "1001",
+        "version": {
+          "number": 3,
+          "createdAt": "2026-10-12T08:00:00.000Z"
+        },
+        "_links": {
+          "webui": "/spaces/ENG/pages/1002/Architecture+review+checklist"
+        }
+      }
+    ],
+    "_links": {}
+  },
+  "pageBody": {
+    "id": "1001",
+    "title": "Incident response guide",
+    "body": {
+      "storage": {
+        "value": "<h2>Severity</h2><p>Page the on-call engineer for SEV1 incidents.</p>",
+        "representation": "storage"
+      }
+    }
+  },
+  "restrictionsNone": {
+    "operation": "read",
+    "restrictions": {
+      "user": {
+        "results": []
+      },
+      "group": {
+        "results": []
+      }
+    }
+  },
+  "restrictionsGroup": {
+    "operation": "read",
+    "restrictions": {
+      "user": {
+        "results": []
+      },
+      "group": {
+        "results": [
+          {
+            "type": "group",
+            "name": "engineering-leads"
+          }
+        ]
+      }
+    }
+  }
+}

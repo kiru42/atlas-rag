@@ -1,0 +1,49 @@
+{
+  "_comment": "FIXTURE shaped like Snowflake SQL API v2 POST /api/v2/statements (synchronous result). Fictional data.",
+  "resultSetMetaData": {
+    "numRows": 2,
+    "format": "jsonv2",
+    "rowType": [
+      {
+        "name": "FISCAL_QUARTER",
+        "type": "text"
+      },
+      {
+        "name": "REGION",
+        "type": "text"
+      },
+      {
+        "name": "REVENUE_EUR",
+        "type": "fixed"
+      },
+      {
+        "name": "COUNTRIES",
+        "type": "fixed"
+      },
+      {
+        "name": "REFRESHED_AT",
+        "type": "timestamp_tz"
+      }
+    ]
+  },
+  "data": [
+    [
+      "2026-Q2",
+      "EU",
+      "21143100.00",
+      "5",
+      "1797600000.000000000 1440"
+    ],
+    [
+      "2026-Q3",
+      "EU",
+      "21889100.00",
+      "5",
+      "1797600000.000000000 1440"
+    ]
+  ],
+  "code": "090001",
+  "statementStatusUrl": "/api/v2/statements/01b2-fixture",
+  "statementHandle": "01b2-fixture",
+  "message": "Statement executed successfully."
+}

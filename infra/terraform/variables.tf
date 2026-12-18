@@ -47,7 +47,7 @@ variable "vnet_address_space" {
 variable "postgres_version" {
   description = "PostgreSQL major version on Flexible Server (check the versions offered in your region)."
   type        = string
-  default     = "17"
+  default     = "18"
 }
 
 variable "postgres_sku" {

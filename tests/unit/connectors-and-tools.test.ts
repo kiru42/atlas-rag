@@ -388,4 +388,12 @@ describe("log redaction", () => {
       nested: { content: "[redacted 6 chars]" },
     });
   });
+
+  it("keeps counters under content keys (chat.answered logs evidence: <count>), still redacts content values", () => {
+    expect(redact({ evidence: 4, chunk: 0, answer: true }, false)).toEqual({ evidence: 4, chunk: 0, answer: true });
+    expect(redact({ evidence: [{ content: "secret" }], messages: { a: "b" } }, false)).toEqual({
+      evidence: "[redacted]",
+      messages: "[redacted]",
+    });
+  });
 });

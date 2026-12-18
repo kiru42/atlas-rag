@@ -11,7 +11,11 @@ import { trace } from "@opentelemetry/api";
 type Level = "debug" | "info" | "warn" | "error";
 const ORDER: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 
-/** Keys whose values are user or document content. */
+/**
+ * Keys whose values are user or document content. Only content values
+ * (strings, arrays, objects) are redacted: numbers and booleans under these
+ * keys are counters or flags (`evidence: 4`) and carry no content.
+ */
 export const CONTENT_KEYS = new Set([
   "content",
   "text",
@@ -29,7 +33,7 @@ export function redact(fields: Record<string, unknown>, logContent: boolean): Re
   if (logContent) return fields;
   const out: Record<string, unknown> = {};
   for (const [k, v] of Object.entries(fields)) {
-    if (CONTENT_KEYS.has(k)) {
+    if (CONTENT_KEYS.has(k) && typeof v !== "number" && typeof v !== "boolean") {
       out[k] = typeof v === "string" ? `[redacted ${v.length} chars]` : "[redacted]";
     } else if (v && typeof v === "object" && !Array.isArray(v) && !(v instanceof Error)) {
       out[k] = redact(v as Record<string, unknown>, logContent);

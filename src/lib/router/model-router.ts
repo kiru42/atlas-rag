@@ -38,9 +38,19 @@ export async function routeWithModel(question: string, fallback: RouteDecision, 
         maxOutputTokens: 300,
         abortSignal: AbortSignal.timeout(4_000),
       });
-      return { routes: object.routes, method: "model" as const, confidence: "high" as const, reasons: [`model router: ${object.reason}`], language: fallback.language };
+      return {
+        routes: object.routes,
+        method: "model" as const,
+        confidence: "high" as const,
+        reasons: [`model router: ${object.reason}`],
+        language: fallback.language,
+      };
     });
   } catch {
-    return { ...fallback, method: "fallback", reasons: [...fallback.reasons, "model router failed or timed out: kept document retrieval"] };
+    return {
+      ...fallback,
+      method: "fallback",
+      reasons: [...fallback.reasons, "model router failed or timed out: kept document retrieval"],
+    };
   }
 }

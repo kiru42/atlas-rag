@@ -23,7 +23,8 @@ async function ask(page: Page, question: string) {
   await expect(answer.getByTestId("validation-badge")).toBeVisible({ timeout: 30_000 });
   // Expand the "sources provided to the model" panel (collapsed by default).
   const details = answer.locator("details");
-  if ((await details.count()) > 0 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open))) await details.locator("summary").click();
+  if ((await details.count()) > 0 && !(await details.evaluate((d) => (d as HTMLDetailsElement).open)))
+    await details.locator("summary").click();
   return answer;
 }
 
@@ -56,7 +57,9 @@ test("admin upload is indexed by the worker and becomes searchable", async ({ pa
   await page.getByTestId("upload-input").setInputFiles({
     name: "canteen-policy.md",
     mimeType: "text/markdown",
-    buffer: Buffer.from(`# Canteen Policy\n\n## Opening hours\n\nThe canteen code is ${marker}. The canteen opens at 11:30 and closes at 14:00 every weekday.\n`),
+    buffer: Buffer.from(
+      `# Canteen Policy\n\n## Opening hours\n\nThe canteen code is ${marker}. The canteen opens at 11:30 and closes at 14:00 every weekday.\n`,
+    ),
   });
   await page.getByTestId("upload-principals").fill("org:all");
   await page.getByTestId("upload-submit").click();
@@ -65,7 +68,9 @@ test("admin upload is indexed by the worker and becomes searchable", async ({ pa
   // Worker picks the job up; poll the jobs page until completed.
   await expect(async () => {
     await page.goto("/admin/jobs");
-    await expect(page.getByTestId("job-row").filter({ hasText: "Canteen Policy" }).first().getByTestId("job-status")).toHaveText("completed");
+    await expect(page.getByTestId("job-row").filter({ hasText: "Canteen Policy" }).first().getByTestId("job-status")).toHaveText(
+      "completed",
+    );
   }).toPass({ timeout: 45_000, intervals: [1_000, 2_000] });
 
   await page.goto(`/admin/search?q=${marker}&strategy=keyword`);
@@ -81,7 +86,9 @@ test("admin upload is indexed by the worker and becomes searchable", async ({ pa
 test("rejects an invalid upload with a clear message", async ({ page }) => {
   await login(page, "alice@contoso.example");
   await page.goto("/admin/documents");
-  await page.getByTestId("upload-input").setInputFiles({ name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("this is not a pdf at all") });
+  await page
+    .getByTestId("upload-input")
+    .setInputFiles({ name: "fake.pdf", mimeType: "application/pdf", buffer: Buffer.from("this is not a pdf at all") });
   await page.getByTestId("upload-submit").click();
   await expect(page.getByTestId("upload-results")).toContainText("fake.pdf");
   await expect(page.getByTestId("upload-results")).not.toContainText("queued");
@@ -92,7 +99,13 @@ test("a user outside the hr group cannot see HR-only documents", async ({ page, 
   await login(page, "hana@contoso.example");
   const hr = await ask(page, "What is the salary band for a Staff Engineer?");
   await expect(hr.getByTestId("source-item").filter({ hasText: "Engineering Salary Bands 2026" }).first()).toBeVisible();
-  const docLink = await hr.getByTestId("source-item").filter({ hasText: "Engineering Salary Bands 2026" }).first().getByRole("link").first().getAttribute("href");
+  const docLink = await hr
+    .getByTestId("source-item")
+    .filter({ hasText: "Engineering Salary Bands 2026" })
+    .first()
+    .getByRole("link")
+    .first()
+    .getAttribute("href");
   expect(docLink).toMatch(/^\/documents\//);
 
   // A viewer without the group: not in sources, URL is a 404, no admin access.

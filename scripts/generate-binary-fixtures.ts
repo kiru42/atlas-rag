@@ -29,7 +29,8 @@ async function loadFinancials() {
 
 async function businessReviewPdf() {
   const rows = await loadFinancials();
-  const sum = (f: (r: (typeof rows)[number]) => boolean, k: "revenue" | "income" = "revenue") => rows.filter(f).reduce((s, r) => s + r[k], 0);
+  const sum = (f: (r: (typeof rows)[number]) => boolean, k: "revenue" | "income" = "revenue") =>
+    rows.filter(f).reduce((s, r) => s + r[k], 0);
   const euQ3 = sum((r) => r.quarter === "2026-Q3" && r.region === "EU");
   const euQ2 = sum((r) => r.quarter === "2026-Q2" && r.region === "EU");
   const growth = ((euQ3 / euQ2 - 1) * 100).toFixed(1);
@@ -101,11 +102,20 @@ async function onboardingDocx() {
           new Paragraph({ text: "Onboarding Guide", heading: HeadingLevel.HEADING_1 }),
           new Paragraph("Welcome to Contoso. This guide lists what happens during your first week."),
           new Paragraph({ text: "Day one", heading: HeadingLevel.HEADING_2 }),
-          new Paragraph("Your manager welcomes you at 9:30 at the reception desk. IT hands over your laptop and your FIDO2 security key."),
+          new Paragraph(
+            "Your manager welcomes you at 9:30 at the reception desk. IT hands over your laptop and your FIDO2 security key.",
+          ),
           new Paragraph({ text: "First week", heading: HeadingLevel.HEADING_2 }),
-          new Paragraph({ children: [new TextRun("Complete the mandatory security training before Friday. "), new TextRun("Book a 30-minute meeting with your onboarding buddy every day.")] }),
+          new Paragraph({
+            children: [
+              new TextRun("Complete the mandatory security training before Friday. "),
+              new TextRun("Book a 30-minute meeting with your onboarding buddy every day."),
+            ],
+          }),
           new Paragraph({ text: "Useful tools", heading: HeadingLevel.HEADING_2 }),
-          new Paragraph("Use Atlas to ask questions about policies and procedures. Use the HR portal for leave requests and the expense tool for travel costs."),
+          new Paragraph(
+            "Use Atlas to ask questions about policies and procedures. Use the HR portal for leave requests and the expense tool for travel costs.",
+          ),
         ],
       },
     ],
@@ -119,7 +129,8 @@ async function onboardingDocx() {
 
 async function main() {
   const { mkdir } = await import("node:fs/promises");
-  for (const d of ["seed/documents/contoso/finance", "seed/documents/contoso/onboarding", "tests/fixtures/extraction"]) await mkdir(out(d), { recursive: true });
+  for (const d of ["seed/documents/contoso/finance", "seed/documents/contoso/onboarding", "tests/fixtures/extraction"])
+    await mkdir(out(d), { recursive: true });
   await businessReviewPdf();
   await scannedLikePdf();
   await onboardingDocx();

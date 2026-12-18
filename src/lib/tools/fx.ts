@@ -29,7 +29,9 @@ export function fixtureQuote(base: string, quote: string): FxQuote | null {
   const inverse = FIXTURE_RATES[`${quote}/${base}`];
   if (base === quote) return { base, quote, rate: 1, date: FIXTURE_DATE, source: "DEMO fixture rates" };
   const rate = direct ?? (inverse ? 1 / inverse : undefined);
-  return rate === undefined ? null : { base, quote, rate: Number(rate.toFixed(6)), date: FIXTURE_DATE, source: "DEMO fixture rates (not live)" };
+  return rate === undefined
+    ? null
+    : { base, quote, rate: Number(rate.toFixed(6)), date: FIXTURE_DATE, source: "DEMO fixture rates (not live)" };
 }
 
 const cache = new Map<string, { at: number; quote: FxQuote }>();
@@ -45,24 +47,45 @@ export async function frankfurterQuote(base: string, quote: string, f: typeof fe
   );
   const rate = r.rates[quote];
   if (rate === undefined) throw new Error(`no ${key} rate returned`);
-  const result = { base: r.base, quote, rate, date: r.date, source: "European Central Bank reference rate via api.frankfurter.dev" };
+  const result = {
+    base: r.base,
+    quote,
+    rate,
+    date: r.date,
+    source: "European Central Bank reference rate via api.frankfurter.dev",
+  };
   cache.set(key, { at: Date.now(), quote: result });
   return result;
 }
 
-export async function runFxTool(params: { base: string; quote: string }, ordinal: number, provider = process.env.FX_PROVIDER ?? "fixture"): Promise<EvidenceItem> {
-  return withSpan("atlas.tool.fx", { "atlas.tool.pair": `${params.base}/${params.quote}`, "atlas.tool.provider": provider }, async () => {
-    const q = provider === "frankfurter" ? await frankfurterQuote(params.base, params.quote) : fixtureQuote(params.base, params.quote);
-    if (!q) {
-      return { ordinal, kind: "tool", toolName: "fx_rates", label: `Exchange rate ${params.base}/${params.quote}`, content: `No rate is available for ${params.base}/${params.quote}.` };
-    }
-    return {
-      ordinal,
-      kind: "tool",
-      toolName: "fx_rates",
-      label: `Exchange rate ${q.base}/${q.quote} — ${q.source}`,
-      content: `The ${q.base}/${q.quote} exchange rate was ${q.rate} on ${q.date} (1 ${q.base} = ${q.rate} ${q.quote}, source: ${q.source}). Reference rates are published once per working day and are not suitable for trading.`,
-      asOf: q.date,
-    };
-  });
+export async function runFxTool(
+  params: { base: string; quote: string },
+  ordinal: number,
+  provider = process.env.FX_PROVIDER ?? "fixture",
+): Promise<EvidenceItem> {
+  return withSpan(
+    "atlas.tool.fx",
+    { "atlas.tool.pair": `${params.base}/${params.quote}`, "atlas.tool.provider": provider },
+    async () => {
+      const q =
+        provider === "frankfurter" ? await frankfurterQuote(params.base, params.quote) : fixtureQuote(params.base, params.quote);
+      if (!q) {
+        return {
+          ordinal,
+          kind: "tool",
+          toolName: "fx_rates",
+          label: `Exchange rate ${params.base}/${params.quote}`,
+          content: `No rate is available for ${params.base}/${params.quote}.`,
+        };
+      }
+      return {
+        ordinal,
+        kind: "tool",
+        toolName: "fx_rates",
+        label: `Exchange rate ${q.base}/${q.quote} — ${q.source}`,
+        content: `The ${q.base}/${q.quote} exchange rate was ${q.rate} on ${q.date} (1 ${q.base} = ${q.rate} ${q.quote}, source: ${q.source}). Reference rates are published once per working day and are not suitable for trading.`,
+        asOf: q.date,
+      };
+    },
+  );
 }

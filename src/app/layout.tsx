@@ -24,7 +24,11 @@ export default async function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="en" className="h-full antialiased">
       <body className="flex min-h-full flex-col bg-background font-sans text-foreground">
         {ai.mode === "demo" && (
-          <div role="status" data-testid="demo-banner" className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900">
+          <div
+            role="status"
+            data-testid="demo-banner"
+            className="bg-amber-100 px-4 py-1.5 text-center text-xs font-medium text-amber-900"
+          >
             {ai.banner}
           </div>
         )}

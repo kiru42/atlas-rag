@@ -32,13 +32,20 @@ export function UploadForm() {
     const files = form.getAll("files").filter((f): f is File => f instanceof File && f.size > 0);
     const tooBig = files.filter((f) => f.size > MAX_BYTES);
     if (files.length === 0 || tooBig.length > 0) {
-      setResults(files.length === 0 ? [{ filename: "—", ok: false, error: "choose at least one file" }] : tooBig.map((f) => ({ filename: f.name, ok: false, error: "larger than 25 MB" })));
+      setResults(
+        files.length === 0
+          ? [{ filename: "—", ok: false, error: "choose at least one file" }]
+          : tooBig.map((f) => ({ filename: f.name, ok: false, error: "larger than 25 MB" })),
+      );
       return;
     }
     setBusy(true);
     try {
       const res = await fetch("/api/admin/upload", { method: "POST", body: form });
-      const body = (await res.json().catch(() => ({ results: [{ filename: "—", ok: false, error: `HTTP ${res.status}` }] }))) as { results?: Result[]; error?: string };
+      const body = (await res.json().catch(() => ({ results: [{ filename: "—", ok: false, error: `HTTP ${res.status}` }] }))) as {
+        results?: Result[];
+        error?: string;
+      };
       setResults(body.results ?? [{ filename: "—", ok: false, error: body.error ?? `HTTP ${res.status}` }]);
       router.refresh();
     } finally {
@@ -63,7 +70,12 @@ export function UploadForm() {
         <ul className="space-y-1 text-sm" data-testid="upload-results">
           {results.map((r, i) => (
             <li key={i} className={r.ok ? "text-green-700" : "text-destructive"}>
-              {r.filename}: {r.ok ? (r.duplicate ? "identical content already indexed (no new job)" : "queued for ingestion — see Ingestion jobs") : r.error}
+              {r.filename}:{" "}
+              {r.ok
+                ? r.duplicate
+                  ? "identical content already indexed (no new job)"
+                  : "queued for ingestion — see Ingestion jobs"
+                : r.error}
             </li>
           ))}
         </ul>

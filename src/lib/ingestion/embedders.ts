@@ -25,7 +25,11 @@ export function embedderForModel(modelKey: string): EmbeddingProvider {
 }
 
 /** Embeds texts in provider-sized batches. */
-export async function embedInBatches(provider: EmbeddingProvider, texts: string[], signal?: AbortSignal): Promise<{ vectors: number[][]; tokens: number }> {
+export async function embedInBatches(
+  provider: EmbeddingProvider,
+  texts: string[],
+  signal?: AbortSignal,
+): Promise<{ vectors: number[][]; tokens: number }> {
   const vectors: number[][] = [];
   let tokens = 0;
   for (let i = 0; i < texts.length; i += provider.maxBatchSize) {

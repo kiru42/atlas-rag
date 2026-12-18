@@ -8,13 +8,32 @@ import { ownerQuery } from "./helpers";
 
 describe("migrations", () => {
   it("creates every table of the data model", async () => {
-    const rows = await ownerQuery<{ table_name: string }>("SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'");
+    const rows = await ownerQuery<{ table_name: string }>(
+      "SELECT table_name FROM information_schema.tables WHERE table_schema = 'public'",
+    );
     const names = rows.map((r) => r.table_name);
     for (const t of [
-      "organizations", "users", "organization_members", "data_sources", "source_connections", "documents", "document_versions",
-      "document_permissions", "document_chunks", "embeddings", "embedding_models", "ingestion_jobs", "synchronization_cursors",
-      "conversations", "messages", "message_citations", "feedback", "evaluation_runs", "audit_logs",
-    ]) expect(names).toContain(t);
+      "organizations",
+      "users",
+      "organization_members",
+      "data_sources",
+      "source_connections",
+      "documents",
+      "document_versions",
+      "document_permissions",
+      "document_chunks",
+      "embeddings",
+      "embedding_models",
+      "ingestion_jobs",
+      "synchronization_cursors",
+      "conversations",
+      "messages",
+      "message_citations",
+      "feedback",
+      "evaluation_runs",
+      "audit_logs",
+    ])
+      expect(names).toContain(t);
   });
 
   it("is idempotent: re-running applies nothing", async () => {
@@ -37,8 +56,13 @@ describe("migrations", () => {
     );
     for (const table of (Object.values(schema) as unknown[]).filter((v): v is PgTable => v instanceof PgTable)) {
       const name = getTableName(table);
-      const dbCols = cols.filter((c) => c.table_name === name && !c.table_name.startsWith("v_")).map((c) => c.column_name).sort();
-      const drizzleCols = Object.values(getTableColumns(table)).map((c) => c.name).sort();
+      const dbCols = cols
+        .filter((c) => c.table_name === name && !c.table_name.startsWith("v_"))
+        .map((c) => c.column_name)
+        .sort();
+      const drizzleCols = Object.values(getTableColumns(table))
+        .map((c) => c.name)
+        .sort();
       expect({ table: name, columns: drizzleCols }).toEqual({ table: name, columns: dbCols });
     }
   });

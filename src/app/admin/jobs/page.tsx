@@ -7,7 +7,8 @@ import { listJobs } from "@/lib/admin/queries";
 import { requireAdmin } from "@/lib/auth/session";
 
 const STATUSES = ["queued", "running", "completed", "failed", "dead_lettered", "cancelled"] as const;
-const variant = (s: string) => (s === "completed" ? "secondary" : s === "failed" || s === "dead_lettered" ? "destructive" : "outline");
+const variant = (s: string) =>
+  s === "completed" ? "secondary" : s === "failed" || s === "dead_lettered" ? "destructive" : "outline";
 
 export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs">) {
   const principal = await requireAdmin();
@@ -24,12 +25,19 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
             all
           </Link>
           {STATUSES.map((s) => (
-            <Link key={s} href={`/admin/jobs?status=${s}`} className={filter === s ? "font-semibold underline" : "hover:underline"}>
+            <Link
+              key={s}
+              href={`/admin/jobs?status=${s}`}
+              className={filter === s ? "font-semibold underline" : "hover:underline"}
+            >
               {s.replace("_", " ")}
             </Link>
           ))}
         </nav>
-        <Link href={filter ? `/admin/jobs?status=${filter}` : "/admin/jobs"} className="ml-auto text-sm text-muted-foreground hover:underline">
+        <Link
+          href={filter ? `/admin/jobs?status=${filter}` : "/admin/jobs"}
+          className="ml-auto text-sm text-muted-foreground hover:underline"
+        >
           refresh
         </Link>
       </div>
@@ -59,7 +67,9 @@ export default async function JobsPage({ searchParams }: PageProps<"/admin/jobs"
               </TableCell>
               <TableCell className="text-xs">
                 {j.stage ?? "—"}
-                {Object.keys(j.progress).length > 0 && <span className="text-muted-foreground"> {JSON.stringify(j.progress)}</span>}
+                {Object.keys(j.progress).length > 0 && (
+                  <span className="text-muted-foreground"> {JSON.stringify(j.progress)}</span>
+                )}
               </TableCell>
               <TableCell className="tabular-nums text-xs">
                 {j.attempts}/{j.maxAttempts}

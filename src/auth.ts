@@ -65,7 +65,8 @@ export const { handlers, auth, signIn, signOut } = NextAuth(() => ({
   providers: providers(),
   session: { strategy: "jwt", maxAge: 8 * 60 * 60 },
   trustHost: true,
-  secret: process.env.AUTH_SECRET ?? (getConfig().NODE_ENV !== "production" ? "atlas-local-dev-secret-not-for-production" : undefined),
+  secret:
+    process.env.AUTH_SECRET ?? (getConfig().NODE_ENV !== "production" ? "atlas-local-dev-secret-not-for-production" : undefined),
   pages: { signIn: "/login" },
   callbacks: {
     async signIn({ account, profile }) {

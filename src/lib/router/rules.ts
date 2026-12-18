@@ -86,7 +86,9 @@ export function routeDeterministic(question: string, opts: { now: Date }): Route
   const releaseIssues = release !== null && ISSUES.test(question);
   if (wantsDocs || releaseIssues) {
     routes.push({ kind: "rag" });
-    reasons.push(releaseIssues ? `release ${release![1]} → documents (release notes)` : "policy/procedure vocabulary → documents");
+    reasons.push(
+      releaseIssues ? `release ${release![1]} → documents (release notes)` : "policy/procedure vocabulary → documents",
+    );
   }
 
   if (MARGIN.test(question)) {
@@ -111,7 +113,13 @@ export function routeDeterministic(question: string, opts: { now: Date }): Route
   }
 
   if (routes.length === 0) {
-    return { routes: [{ kind: "rag" }], method: "deterministic", confidence: "low", reasons: ["no specific signal: default to document retrieval"], language };
+    return {
+      routes: [{ kind: "rag" }],
+      method: "deterministic",
+      confidence: "low",
+      reasons: ["no specific signal: default to document retrieval"],
+      language,
+    };
   }
   return { routes, method: "deterministic", confidence: "high", reasons, language };
 }

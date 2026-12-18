@@ -70,7 +70,12 @@ async function bootstrapIdentity(owner: pg.Client) {
       `INSERT INTO data_sources (organization_id, connection_id, kind, name, scope, default_principals, sync_interval_minutes)
        VALUES ($1, $2, 'filesystem', $3, $4, '{org:all}', 60)
        ON CONFLICT (organization_id, name) DO UPDATE SET scope = EXCLUDED.scope RETURNING id`,
-      [org, conn.rows[0]!.id, slug === "contoso" ? "Contoso shared drive" : "Fabrikam shared drive", JSON.stringify({ root: slug })],
+      [
+        org,
+        conn.rows[0]!.id,
+        slug === "contoso" ? "Contoso shared drive" : "Fabrikam shared drive",
+        JSON.stringify({ root: slug }),
+      ],
     );
     sources[slug] = ds.rows[0]!.id;
     await owner.query(
@@ -112,7 +117,11 @@ async function bootstrapIdentity(owner: pg.Client) {
 
 async function loadFinancials(orgId: string) {
   const csv = await readFile(path.resolve("seed/data/financials.csv"), "utf8");
-  const rows = csv.trim().split("\n").slice(1).map((l) => l.split(","));
+  const rows = csv
+    .trim()
+    .split("\n")
+    .slice(1)
+    .map((l) => l.split(","));
   await withTenant("worker", workerContext(orgId), async ({ client }) => {
     await client.query("DELETE FROM analytics.financials WHERE organization_id = $1", [orgId]);
     await client.query(
@@ -134,13 +143,26 @@ export async function seed(): Promise<void> {
   } finally {
     await owner.end();
   }
-  console.log(JSON.stringify({ event: "seed.identity", organizations: Object.keys(ids.orgIds).length, users: SEED.users.length, aiMode: getAi().mode, embedder: getAi().embedder.label }));
+  console.log(
+    JSON.stringify({
+      event: "seed.identity",
+      organizations: Object.keys(ids.orgIds).length,
+      users: SEED.users.length,
+      aiMode: getAi().mode,
+      embedder: getAi().embedder.label,
+    }),
+  );
   console.log(JSON.stringify({ event: "seed.financials", rows: await loadFinancials(ids.orgIds.contoso!) }));
 
   for (const [slug, dataSourceId] of Object.entries(ids.sources)) {
     const orgId = ids.orgIds[slug]!;
     await withTenant("worker", workerContext(orgId), (tx) =>
-      insertJob(tx, { organizationId: orgId, type: "sync_source", dataSourceId, idempotencyKey: `seed-sync:${dataSourceId}:${Date.now()}` }),
+      insertJob(tx, {
+        organizationId: orgId,
+        type: "sync_source",
+        dataSourceId,
+        idempotencyKey: `seed-sync:${dataSourceId}:${Date.now()}`,
+      }),
     );
   }
   const outcomes = await drainJobs(createRunner());

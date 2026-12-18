@@ -44,7 +44,8 @@ export async function insertJob(tx: Tx, spec: JobSpec): Promise<InsertedJob> {
       JSON.stringify(captureTraceContext()),
     ],
   );
-  if (inserted.rows[0]) return { jobId: inserted.rows[0].id, created: true, type: spec.type, organizationId: spec.organizationId };
+  if (inserted.rows[0])
+    return { jobId: inserted.rows[0].id, created: true, type: spec.type, organizationId: spec.organizationId };
   const existing = await tx.client.query<{ id: string }>(
     "SELECT id FROM ingestion_jobs WHERE organization_id = $1 AND idempotency_key = $2",
     [spec.organizationId, spec.idempotencyKey],

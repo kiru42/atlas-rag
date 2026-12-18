@@ -60,7 +60,10 @@ export class DemoHashEmbedder implements EmbeddingProvider {
   private readonly salt: string;
 
   /** Keys look like demo/hash-ngram-v<version>/<dimensions>. */
-  constructor(readonly version = 1, readonly dimensions = DEFAULT_DIMENSIONS) {
+  constructor(
+    readonly version = 1,
+    readonly dimensions = DEFAULT_DIMENSIONS,
+  ) {
     this.modelKey = `demo/hash-ngram-v${version}/${dimensions}`;
     this.label = `DEMO hashed n-gram fixture v${version} (${dimensions} dims, not a neural model)`;
     this.salt = version === 1 ? "" : `v${version}|`;

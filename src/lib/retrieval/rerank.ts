@@ -15,7 +15,11 @@ export interface RerankCandidate {
 
 export interface Reranker {
   readonly name: string;
-  rerank<T extends RerankCandidate>(query: string, candidates: T[], topN: number): Promise<(T & { rerankScore: number | null })[]>;
+  rerank<T extends RerankCandidate>(
+    query: string,
+    candidates: T[],
+    topN: number,
+  ): Promise<(T & { rerankScore: number | null })[]>;
 }
 
 export class PassThroughReranker implements Reranker {

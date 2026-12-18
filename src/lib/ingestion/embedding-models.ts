@@ -30,13 +30,19 @@ export interface EmbeddingModelRow {
 type Queryable = Pick<pg.PoolClient, "query">;
 
 export async function listModels(db: Queryable): Promise<EmbeddingModelRow[]> {
-  return (await db.query<EmbeddingModelRow>("SELECT key, provider, deployment, dimensions, status FROM embedding_models ORDER BY created_at")).rows;
+  return (
+    await db.query<EmbeddingModelRow>(
+      "SELECT key, provider, deployment, dimensions, status FROM embedding_models ORDER BY created_at",
+    )
+  ).rows;
 }
 
 /** Models the worker must write for new chunks: the active one + any being built. */
 export async function writeModels(db: Queryable): Promise<EmbeddingModelRow[]> {
   const mode = getAi().mode;
-  return (await listModels(db)).filter((m) => m.provider === mode && m.status !== "retired").sort((a, b) => (a.status === "active" ? -1 : b.status === "active" ? 1 : 0));
+  return (await listModels(db))
+    .filter((m) => m.provider === mode && m.status !== "retired")
+    .sort((a, b) => (a.status === "active" ? -1 : b.status === "active" ? 1 : 0));
 }
 
 let cache: { at: number; key: string } | undefined;
@@ -45,7 +51,9 @@ let cache: { at: number; key: string } | undefined;
 export async function getQueryEmbedder(db: Queryable): Promise<EmbeddingProvider> {
   if (!cache || Date.now() - cache.at > 30_000) {
     const mode = getAi().mode;
-    const r = await db.query<{ key: string }>("SELECT key FROM embedding_models WHERE provider = $1 AND status = 'active'", [mode]);
+    const r = await db.query<{ key: string }>("SELECT key FROM embedding_models WHERE provider = $1 AND status = 'active'", [
+      mode,
+    ]);
     if (!r.rows[0]) throw new Error(`no active embedding model for provider ${mode}`);
     cache = { at: Date.now(), key: r.rows[0].key };
   }

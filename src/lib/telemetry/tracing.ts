@@ -12,7 +12,12 @@ import { context, propagation, SpanStatusCode, trace, type Attributes, type Cont
 
 export const tracer = trace.getTracer("atlas", "1.0.0");
 
-export async function withSpan<T>(name: string, attributes: Attributes, fn: (span: Span) => Promise<T>, parent?: Context): Promise<T> {
+export async function withSpan<T>(
+  name: string,
+  attributes: Attributes,
+  fn: (span: Span) => Promise<T>,
+  parent?: Context,
+): Promise<T> {
   return tracer.startActiveSpan(name, { attributes }, parent ?? context.active(), async (span) => {
     try {
       const result = await fn(span);

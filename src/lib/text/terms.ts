@@ -5,8 +5,8 @@
  */
 
 const STOPWORDS = new Set(
+  // English
   (
-    // English
     "a an and are as at be been but by can could did do does for from had has have how i if in into is it its may might " +
     "more most must my no not of on or our out over per shall should so such than that the their them then there these " +
     "they this those to up us was we were what when where which while who why will with would you your about any all also " +

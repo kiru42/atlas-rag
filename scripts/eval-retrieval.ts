@@ -38,24 +38,33 @@ async function main() {
     const rows = results.filter((r) => r.id === id);
     const cells = strategies.map((s) => {
       const r = rows.find((x) => x.strategy === s)!;
-      return (r.metrics ? `R=${fmt(r.metrics.recallAtK)} MRR=${fmt(r.metrics.mrr)}` : r.leakedForbidden ? "LEAK!" : "n/a (no source)").padEnd(22);
+      return (
+        r.metrics ? `R=${fmt(r.metrics.recallAtK)} MRR=${fmt(r.metrics.mrr)}` : r.leakedForbidden ? "LEAK!" : "n/a (no source)"
+      ).padEnd(22);
     });
     console.log(`${id.padEnd(10)}${rows[0]!.category.padEnd(15)}${cells.join("")}`);
   }
   console.log("\nstrategy   P@k    R@k    MRR    nDCG@k  leaks  scored");
   for (const s of strategies) {
     const m = summary[s]!;
-    console.log(`${s.padEnd(10)} ${fmt(m.precisionAtK)}  ${fmt(m.recallAtK)}  ${fmt(m.mrr)}  ${fmt(m.ndcgAtK)}   ${m.leaks}      ${m.count ?? 0}`);
+    console.log(
+      `${s.padEnd(10)} ${fmt(m.precisionAtK)}  ${fmt(m.recallAtK)}  ${fmt(m.mrr)}  ${fmt(m.ndcgAtK)}   ${m.leaks}      ${m.count ?? 0}`,
+    );
   }
 
   if (!values["no-save"]) {
-    const ids = await saveRuns(`retrieval ${strategies.join("/")}`, dataset, { kind: "retrieval", strategies, k: dataset.k }, results, (rows) =>
-      Object.fromEntries(
-        strategies.map((s) => {
-          const r = rows.filter((x) => x.strategy === s);
-          return [s, { ...averageMetrics(r.map((x) => x.metrics)), leaks: r.filter((x) => x.leakedForbidden).length }];
-        }),
-      ),
+    const ids = await saveRuns(
+      `retrieval ${strategies.join("/")}`,
+      dataset,
+      { kind: "retrieval", strategies, k: dataset.k },
+      results,
+      (rows) =>
+        Object.fromEntries(
+          strategies.map((s) => {
+            const r = rows.filter((x) => x.strategy === s);
+            return [s, { ...averageMetrics(r.map((x) => x.metrics)), leaks: r.filter((x) => x.leakedForbidden).length }];
+          }),
+        ),
     );
     console.log(`\nsaved evaluation_runs: ${ids.join(", ")}`);
   }

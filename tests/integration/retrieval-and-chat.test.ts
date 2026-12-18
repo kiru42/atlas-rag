@@ -13,8 +13,16 @@ async function chat(email: string, question: string, conversationId: string | nu
   const p = await principal(email);
   const events: ChatEvent[] = [];
   const info = await runChatTurn(p, { conversationId, question, now: new Date("2026-12-18T10:00:00Z") }, (e) => events.push(e));
-  const text = events.filter((e): e is Extract<ChatEvent, { type: "text" }> => e.type === "text").map((e) => e.delta).join("");
-  const sources = events.find((e) => e.type === "sources")?.data as { ordinal: number; documentId: string | null; label: string; toolName: string | null }[];
+  const text = events
+    .filter((e): e is Extract<ChatEvent, { type: "text" }> => e.type === "text")
+    .map((e) => e.delta)
+    .join("");
+  const sources = events.find((e) => e.type === "sources")?.data as {
+    ordinal: number;
+    documentId: string | null;
+    label: string;
+    toolName: string | null;
+  }[];
   const validation = events.find((e) => e.type === "validation")?.data as { valid: boolean; cited: number[]; abstained: boolean };
   const notices = events.filter((e) => e.type === "notice").map((e) => (e.data as { text: string }).text);
   return { info, text, sources, validation, notices, p };
@@ -60,17 +68,26 @@ describe("retrieval", () => {
 
 describe("chat turn", () => {
   it("answers from documents with valid, persisted citations", async () => {
-    const { text, sources, validation, info } = await chat("bob@contoso.example", "How many days per week can employees work remotely?");
+    const { text, sources, validation, info } = await chat(
+      "bob@contoso.example",
+      "How many days per week can employees work remotely?",
+    );
     expect(text).toMatch(/three days per week \[\d\]/);
     expect(validation.valid).toBe(true);
-    const rows = await ownerQuery<{ ordinal: number; chunk_id: string | null; cited: boolean }>("SELECT ordinal, chunk_id, cited FROM message_citations WHERE message_id = $1 ORDER BY ordinal", [info.messageId]);
+    const rows = await ownerQuery<{ ordinal: number; chunk_id: string | null; cited: boolean }>(
+      "SELECT ordinal, chunk_id, cited FROM message_citations WHERE message_id = $1 ORDER BY ordinal",
+      [info.messageId],
+    );
     expect(rows.length).toBe(sources.length);
     expect(rows.filter((r) => r.cited).map((r) => r.ordinal)).toEqual(validation.cited.sort());
     // Citation integrity: every cited chunk exists, is live, and is readable by the asker.
     const ids = rows.filter((r) => r.cited).map((r) => r.chunk_id);
     const bob = await principal("bob@contoso.example");
     const visible = await withTenant("app", tenantContextFor(bob), ({ client }) =>
-      client.query(`SELECT c.id FROM document_chunks c JOIN documents d ON d.id = c.document_id AND d.current_version_id = c.document_version_id WHERE c.id = ANY($1::uuid[])`, [ids]),
+      client.query(
+        `SELECT c.id FROM document_chunks c JOIN documents d ON d.id = c.document_id AND d.current_version_id = c.document_version_id WHERE c.id = ANY($1::uuid[])`,
+        [ids],
+      ),
     );
     expect(visible.rows).toHaveLength(ids.length);
   });
@@ -120,10 +137,15 @@ describe("chat turn", () => {
 
   it("keeps the citation row when a cited document is later deleted (chunk_id becomes null)", async () => {
     const { info } = await chat("bob@contoso.example", "What does the onboarding guide say about day one?");
-    const [cit] = await ownerQuery<{ id: string; chunk_id: string }>("SELECT id, chunk_id FROM message_citations WHERE message_id = $1 AND chunk_id IS NOT NULL LIMIT 1", [info.messageId]);
+    const [cit] = await ownerQuery<{ id: string; chunk_id: string }>(
+      "SELECT id, chunk_id FROM message_citations WHERE message_id = $1 AND chunk_id IS NOT NULL LIMIT 1",
+      [info.messageId],
+    );
     expect(cit).toBeDefined();
     await ownerQuery("DELETE FROM document_chunks WHERE id = $1", [cit!.chunk_id]);
-    const [after] = await ownerQuery<{ chunk_id: string | null }>("SELECT chunk_id FROM message_citations WHERE id = $1", [cit!.id]);
+    const [after] = await ownerQuery<{ chunk_id: string | null }>("SELECT chunk_id FROM message_citations WHERE id = $1", [
+      cit!.id,
+    ]);
     expect(after!.chunk_id).toBeNull();
   });
 });

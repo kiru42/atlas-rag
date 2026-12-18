@@ -79,6 +79,9 @@ let store: BlobStore | undefined;
 export function getBlobStore(): BlobStore {
   if (store) return store;
   const c = getConfig();
-  store = c.STORAGE_DRIVER === "azure" ? new AzureBlobStore(c.AZURE_STORAGE_ACCOUNT_URL!, c.AZURE_STORAGE_CONTAINER) : new LocalBlobStore(path.resolve(c.LOCAL_BLOB_DIR));
+  store =
+    c.STORAGE_DRIVER === "azure"
+      ? new AzureBlobStore(c.AZURE_STORAGE_ACCOUNT_URL!, c.AZURE_STORAGE_CONTAINER)
+      : new LocalBlobStore(path.resolve(c.LOCAL_BLOB_DIR));
   return store;
 }

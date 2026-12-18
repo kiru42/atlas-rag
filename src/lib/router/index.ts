@@ -14,7 +14,10 @@ export async function decideRoutes(question: string, now = new Date()): Promise<
     if (decision.confidence === "low" && config.AI_MODE === "azure" && config.ROUTER_MODE === "hybrid") {
       decision = await routeWithModel(question, decision, now);
     }
-    span.setAttributes({ "atlas.route.kinds": decision.routes.map((r) => r.kind).join(","), "atlas.route.method": decision.method });
+    span.setAttributes({
+      "atlas.route.kinds": decision.routes.map((r) => r.kind).join(","),
+      "atlas.route.method": decision.method,
+    });
     return decision;
   });
 }

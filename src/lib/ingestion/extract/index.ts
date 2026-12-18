@@ -63,9 +63,14 @@ export function parseFrontMatter(raw: string): { body: string; data: Record<stri
     const kv = /^([A-Za-z0-9_-]+):\s*(.*)$/.exec(line.trim());
     if (!kv) continue;
     const value = kv[2]!.trim();
-    data[kv[1]!] = value.startsWith("[") && value.endsWith("]")
-      ? value.slice(1, -1).split(",").map((s) => s.trim().replace(/^["']|["']$/g, "")).filter(Boolean)
-      : value.replace(/^["']|["']$/g, "");
+    data[kv[1]!] =
+      value.startsWith("[") && value.endsWith("]")
+        ? value
+            .slice(1, -1)
+            .split(",")
+            .map((s) => s.trim().replace(/^["']|["']$/g, ""))
+            .filter(Boolean)
+        : value.replace(/^["']|["']$/g, "");
   }
   return { body: raw.slice(m[0].length), data };
 }
@@ -81,7 +86,11 @@ function csvToMarkdown(csv: string): string {
     .map((line) => line.split(",").map((c) => c.trim().replace(/^"|"$/g, "")));
   if (rows.length === 0) return "";
   const [head, ...body] = rows;
-  return [`| ${head!.join(" | ")} |`, `| ${head!.map(() => "---").join(" | ")} |`, ...body.map((r) => `| ${r.join(" | ")} |`)].join("\n");
+  return [
+    `| ${head!.join(" | ")} |`,
+    `| ${head!.map(() => "---").join(" | ")} |`,
+    ...body.map((r) => `| ${r.join(" | ")} |`),
+  ].join("\n");
 }
 
 export async function extractDocument(bytes: Uint8Array, mime: SupportedMimeType): Promise<ExtractedDocument> {
@@ -110,7 +119,9 @@ export async function extractDocument(bytes: Uint8Array, mime: SupportedMimeType
     case "application/pdf": {
       const pdf = await getDocumentProxy(new Uint8Array(bytes));
       const { text: rawPages } = await extractText(pdf, { mergePages: false });
-      const cleaned = removeRepeatedHeadersFooters(rawPages.map((p) => normalizeText(p))).map((p) => normalizeText(dehyphenate(p)));
+      const cleaned = removeRepeatedHeadersFooters(rawPages.map((p) => normalizeText(p))).map((p) =>
+        normalizeText(dehyphenate(p)),
+      );
       const pages = cleaned.map((text, i) => ({ pageNumber: i + 1, text })).filter((p) => p.text.length > 0);
       if (pages.length === 0) {
         throw new PermanentError("PDF has no text layer (scanned?). OCR is not enabled in this deployment.");

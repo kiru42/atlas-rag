@@ -74,7 +74,11 @@ export function splitSentences(text: string): string[] {
     .filter((s) => s.split(/\s+/).length >= 4);
 }
 
-export function validateCitations(answer: string, sources: CitableSource[], options: { minSupport?: number } = {}): CitationReport {
+export function validateCitations(
+  answer: string,
+  sources: CitableSource[],
+  options: { minSupport?: number } = {},
+): CitationReport {
   const minSupport = options.minSupport ?? 0.5;
   const byOrdinal = new Map(sources.map((s) => [s.ordinal, s]));
   const markers = extractCitationMarkers(answer);

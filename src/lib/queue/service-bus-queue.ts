@@ -59,7 +59,10 @@ export class ServiceBusJobQueue implements JobQueue {
             await this.notify(body, outcome.delayMs);
             await receiver.completeMessage(msg);
           } else if (outcome.status === "dead_lettered" || outcome.status === "failed") {
-            await receiver.deadLetterMessage(msg, { deadLetterReason: outcome.status, deadLetterErrorDescription: outcome.error.slice(0, 1000) });
+            await receiver.deadLetterMessage(msg, {
+              deadLetterReason: outcome.status,
+              deadLetterErrorDescription: outcome.error.slice(0, 1000),
+            });
           } else {
             await receiver.completeMessage(msg);
           }

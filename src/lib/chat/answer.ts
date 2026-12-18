@@ -51,7 +51,9 @@ const ABSTAIN = {
 export function retrievalQueryFor(question: string, history: ChatTurn[]): string {
   const lastUser = [...history].reverse().find((t) => t.role === "user");
   const short = question.trim().split(/\s+/).length <= 6;
-  const anaphoric = /^(and|what about|how about|et|qu'en est-il|et pour|and for)\b/i.test(question.trim()) || /\b(it|this|that|ça|cela|celle-ci|celui-ci)\b/i.test(question);
+  const anaphoric =
+    /^(and|what about|how about|et|qu'en est-il|et pour|and for)\b/i.test(question.trim()) ||
+    /\b(it|this|that|ça|cela|celle-ci|celui-ci)\b/i.test(question);
   return lastUser && (short || anaphoric) ? `${lastUser.content} ${question}` : question;
 }
 
@@ -72,7 +74,14 @@ function toSourceInfo(e: EvidenceItem): SourceInfo {
   };
 }
 
-async function gatherEvidence(principal: Principal, decision: RouteDecision, retrievalQuery: string, historyTokens: number, input: ChatInput, emit: (e: ChatEvent) => void) {
+async function gatherEvidence(
+  principal: Principal,
+  decision: RouteDecision,
+  retrievalQuery: string,
+  historyTokens: number,
+  input: ChatInput,
+  emit: (e: ChatEvent) => void,
+) {
   const evidence: EvidenceItem[] = [];
   let embeddingTokens = 0;
   let retrievalMs = 0;
@@ -95,7 +104,15 @@ async function gatherEvidence(principal: Principal, decision: RouteDecision, ret
           maxContextTokens: 6_000,
         });
         const selected = selectContext(
-          result.chunks.map((c) => ({ ...c, id: c.chunkId, content: c.contextContent, contentHash: c.contextHash, tokenCount: c.contextTokenCount, parentId: c.parentChunkId, score: c.rrfScore ?? c.score })),
+          result.chunks.map((c) => ({
+            ...c,
+            id: c.chunkId,
+            content: c.contextContent,
+            contentHash: c.contextHash,
+            tokenCount: c.contextTokenCount,
+            parentId: c.parentChunkId,
+            score: c.rrfScore ?? c.score,
+          })),
           { maxTokens: budget, maxChunks: 6, maxPerDocument: 3, perChunkOverheadTokens: 30 },
         );
         for (const c of selected.selected) {
@@ -122,21 +139,34 @@ async function gatherEvidence(principal: Principal, decision: RouteDecision, ret
       } else if (route.kind === "mcp") {
         evidence.push(await callAtlasMcpTool(principal, route.tool, route.args, next()));
       } else if (route.kind === "write_action") {
-        emit({ type: "notice", data: { text: "Atlas is read-only: creating or changing Jira issues requires an explicit, authorized action in Jira itself." } });
+        emit({
+          type: "notice",
+          data: {
+            text: "Atlas is read-only: creating or changing Jira issues requires an explicit, authorized action in Jira itself.",
+          },
+        });
       }
     } catch (error) {
       if (error instanceof ToolAuthorizationError) {
         emit({ type: "notice", data: { text: error.message } });
       } else {
         log.error("chat.route_failed", { route: route.kind, error });
-        emit({ type: "notice", data: { text: `The ${route.kind} source is temporarily unavailable; the answer may be incomplete.` } });
+        emit({
+          type: "notice",
+          data: { text: `The ${route.kind} source is temporarily unavailable; the answer may be incomplete.` },
+        });
       }
     }
   }
   return { evidence, embeddingTokens, retrievalMs };
 }
 
-export async function runChatTurn(principal: Principal, input: ChatInput, emit: (e: ChatEvent) => void, signal?: AbortSignal): Promise<MessageInfo> {
+export async function runChatTurn(
+  principal: Principal,
+  input: ChatInput,
+  emit: (e: ChatEvent) => void,
+  signal?: AbortSignal,
+): Promise<MessageInfo> {
   const started = performance.now();
   const ai = getAi();
   const ctx = tenantContextFor(principal);
@@ -151,21 +181,43 @@ export async function runChatTurn(principal: Principal, input: ChatInput, emit: 
       }
       if (!id) {
         const title = input.question.length > 80 ? `${input.question.slice(0, 77)}…` : input.question;
-        id = (await client.query<{ id: string }>("INSERT INTO conversations (organization_id, user_id, title) VALUES ($1, $2, $3) RETURNING id", [principal.organizationId, principal.userId, title])).rows[0]!.id;
+        id = (
+          await client.query<{ id: string }>(
+            "INSERT INTO conversations (organization_id, user_id, title) VALUES ($1, $2, $3) RETURNING id",
+            [principal.organizationId, principal.userId, title],
+          )
+        ).rows[0]!.id;
       }
-      const h = await client.query<ChatTurn>("SELECT role, content FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 6", [id]);
-      await client.query("INSERT INTO messages (organization_id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)", [principal.organizationId, id, input.question]);
+      const h = await client.query<ChatTurn>(
+        "SELECT role, content FROM messages WHERE conversation_id = $1 ORDER BY created_at DESC LIMIT 6",
+        [id],
+      );
+      await client.query("INSERT INTO messages (organization_id, conversation_id, role, content) VALUES ($1, $2, 'user', $3)", [
+        principal.organizationId,
+        id,
+        input.question,
+      ]);
       return { conversationId: id, history: h.rows.reverse() };
     });
 
     // 2. Route.
     const decision = await decideRoutes(input.question, input.now);
-    emit({ type: "route", data: { kinds: decision.routes.map((r) => r.kind), method: decision.method, reasons: decision.reasons } });
+    emit({
+      type: "route",
+      data: { kinds: decision.routes.map((r) => r.kind), method: decision.method, reasons: decision.reasons },
+    });
 
     // 3. Evidence — authorized before any model sees it.
     const historyTokens = history.reduce((s, t) => s + countTokens(t.content), 0);
     const retrievalQuery = retrievalQueryFor(input.question, history);
-    const { evidence, embeddingTokens, retrievalMs } = await gatherEvidence(principal, decision, retrievalQuery, historyTokens, input, emit);
+    const { evidence, embeddingTokens, retrievalMs } = await gatherEvidence(
+      principal,
+      decision,
+      retrievalQuery,
+      historyTokens,
+      input,
+      emit,
+    );
     emit({ type: "sources", data: evidence.map(toSourceInfo) });
 
     // 4. Generate. No evidence → abstain without calling the model at all.
@@ -176,21 +228,31 @@ export async function runChatTurn(principal: Principal, input: ChatInput, emit: 
       answer = onlyNotices ? "" : ABSTAIN[decision.language];
       if (answer) emit({ type: "text", delta: answer });
     } else {
-      const stream = await withSpan("atlas.generate", { "atlas.model": ai.generator.model, "atlas.evidence.count": evidence.length }, async (genSpan) => {
-        const s = ai.generator.generate({ question: input.question, language: decision.language, history, evidence }, signal);
-        for await (const delta of s.textStream) {
-          answer += delta;
-          emit({ type: "text", delta });
-        }
-        const u = await s.usage;
-        genSpan.setAttributes({ "atlas.tokens.prompt": u.promptTokens ?? -1, "atlas.tokens.completion": u.completionTokens ?? -1 });
-        return u;
-      });
+      const stream = await withSpan(
+        "atlas.generate",
+        { "atlas.model": ai.generator.model, "atlas.evidence.count": evidence.length },
+        async (genSpan) => {
+          const s = ai.generator.generate({ question: input.question, language: decision.language, history, evidence }, signal);
+          for await (const delta of s.textStream) {
+            answer += delta;
+            emit({ type: "text", delta });
+          }
+          const u = await s.usage;
+          genSpan.setAttributes({
+            "atlas.tokens.prompt": u.promptTokens ?? -1,
+            "atlas.tokens.completion": u.completionTokens ?? -1,
+          });
+          return u;
+        },
+      );
       usage = stream;
     }
 
     // 5. Validate citations against the evidence actually provided.
-    const report = validateCitations(answer, evidence.map((e) => ({ ordinal: e.ordinal, id: e.chunkId ?? e.toolName ?? String(e.ordinal), content: e.content })));
+    const report = validateCitations(
+      answer,
+      evidence.map((e) => ({ ordinal: e.ordinal, id: e.chunkId ?? e.toolName ?? String(e.ordinal), content: e.content })),
+    );
     const validation: ValidationInfo = {
       valid: report.valid,
       cited: report.cited,
@@ -209,8 +271,21 @@ export async function runChatTurn(principal: Principal, input: ChatInput, emit: 
         `INSERT INTO messages (organization_id, conversation_id, role, content, route, ai_mode, model, prompt_tokens, completion_tokens,
                                embedding_tokens, latency_ms, retrieval_ms, estimated_cost_usd, abstained)
          VALUES ($1, $2, 'assistant', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13) RETURNING id`,
-        [principal.organizationId, conversationId, answer, JSON.stringify({ ...decision, validation }), ai.mode, ai.generator.model,
-         usage.promptTokens, usage.completionTokens, embeddingTokens, latencyMs, retrievalMs, cost, report.isAbstention],
+        [
+          principal.organizationId,
+          conversationId,
+          answer,
+          JSON.stringify({ ...decision, validation }),
+          ai.mode,
+          ai.generator.model,
+          usage.promptTokens,
+          usage.completionTokens,
+          embeddingTokens,
+          latencyMs,
+          retrievalMs,
+          cost,
+          report.isAbstention,
+        ],
       );
       const id = m.rows[0]!.id;
       if (evidence.length > 0) {
@@ -219,23 +294,52 @@ export async function runChatTurn(principal: Principal, input: ChatInput, emit: 
            SELECT $1, $2, x.ordinal, x.chunk_id, x.document_id, x.version_id, x.tool_name, x.label, x.score, x.cited
            FROM unnest($3::int[], $4::uuid[], $5::uuid[], $6::uuid[], $7::text[], $8::text[], $9::real[], $10::bool[])
                 AS x(ordinal, chunk_id, document_id, version_id, tool_name, label, score, cited)`,
-          [principal.organizationId, id, evidence.map((e) => e.ordinal), evidence.map((e) => e.chunkId ?? null), evidence.map((e) => e.documentId ?? null),
-           evidence.map((e) => e.documentVersionId ?? null), evidence.map((e) => e.toolName ?? null), evidence.map((e) => e.label),
-           evidence.map((e) => e.score ?? null), evidence.map((e) => report.cited.includes(e.ordinal))],
+          [
+            principal.organizationId,
+            id,
+            evidence.map((e) => e.ordinal),
+            evidence.map((e) => e.chunkId ?? null),
+            evidence.map((e) => e.documentId ?? null),
+            evidence.map((e) => e.documentVersionId ?? null),
+            evidence.map((e) => e.toolName ?? null),
+            evidence.map((e) => e.label),
+            evidence.map((e) => e.score ?? null),
+            evidence.map((e) => report.cited.includes(e.ordinal)),
+          ],
         );
       }
       await client.query("UPDATE conversations SET updated_at = now() WHERE id = $1", [conversationId]);
       await client.query(
         `INSERT INTO audit_logs (organization_id, actor_user_id, action, target_type, target_id, details) VALUES ($1, $2, 'chat.answered', 'message', $3, $4)`,
-        [principal.organizationId, principal.userId, id, JSON.stringify({ routes: decision.routes.map((r) => r.kind), documents: [...new Set(evidence.map((e) => e.documentId).filter(Boolean))], cited: report.cited, valid: report.valid })],
+        [
+          principal.organizationId,
+          principal.userId,
+          id,
+          JSON.stringify({
+            routes: decision.routes.map((r) => r.kind),
+            documents: [...new Set(evidence.map((e) => e.documentId).filter(Boolean))],
+            cited: report.cited,
+            valid: report.valid,
+          }),
+        ],
       );
       return id;
     });
 
     const info: MessageInfo = { messageId, conversationId, aiMode: ai.mode, model: ai.generator.model, latencyMs };
     emit({ type: "message", data: info });
-    span.setAttributes({ "atlas.latency_ms": latencyMs, "atlas.citations.valid": report.valid, "atlas.abstained": report.isAbstention });
-    log.info("chat.answered", { messageId, routes: decision.routes.map((r) => r.kind), evidence: evidence.length, latencyMs, valid: report.valid });
+    span.setAttributes({
+      "atlas.latency_ms": latencyMs,
+      "atlas.citations.valid": report.valid,
+      "atlas.abstained": report.isAbstention,
+    });
+    log.info("chat.answered", {
+      messageId,
+      routes: decision.routes.map((r) => r.kind),
+      evidence: evidence.length,
+      latencyMs,
+      valid: report.valid,
+    });
     return info;
   });
 }

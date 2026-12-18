@@ -66,7 +66,10 @@ describe("markdown-aware chunking", () => {
 });
 
 describe("recursive chunking", () => {
-  const text = Array.from({ length: 30 }, (_, i) => `Paragraph ${i} explains step ${i} of the deployment runbook in detail.`).join("\n\n");
+  const text = Array.from(
+    { length: 30 },
+    (_, i) => `Paragraph ${i} explains step ${i} of the deployment runbook in detail.`,
+  ).join("\n\n");
 
   it("respects the token limit", () => {
     const chunks = chunkDocument({ text }, { strategy: "recursive", maxTokens: 60, overlapTokens: 0 });
@@ -103,7 +106,9 @@ describe("fixed-token chunking", () => {
   });
 
   it("rejects an overlap that is not smaller than the window", () => {
-    expect(() => chunkDocument({ text: "a b c" }, { strategy: "fixed-token", maxTokens: 10, overlapTokens: 10 })).toThrow(/overlap/i);
+    expect(() => chunkDocument({ text: "a b c" }, { strategy: "fixed-token", maxTokens: 10, overlapTokens: 10 })).toThrow(
+      /overlap/i,
+    );
   });
 });
 
@@ -145,7 +150,11 @@ describe("page-aware chunking (PDF)", () => {
 
 describe("embedding input", () => {
   it("prefixes the chunk with title and heading path (cheap contextual retrieval)", () => {
-    const input = buildEmbeddingInput({ documentTitle: "Remote Work Policy", headingPath: ["Remote Work Policy", "Equipment"], content: "A laptop is provided." });
+    const input = buildEmbeddingInput({
+      documentTitle: "Remote Work Policy",
+      headingPath: ["Remote Work Policy", "Equipment"],
+      content: "A laptop is provided.",
+    });
     expect(input).toBe("Remote Work Policy\nRemote Work Policy > Equipment\n\nA laptop is provided.");
   });
 });

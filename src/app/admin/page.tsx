@@ -31,18 +31,36 @@ export default async function AdminDashboard() {
         <p className="text-sm text-muted-foreground">{ai.banner}</p>
       </div>
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4" data-testid="dashboard-stats">
-        <Stat title="Active documents" value={s.documents.active} hint={`${s.documents.deleted} deleted (tombstones), ${s.documents.failed} failed`} href="/admin/documents" />
+        <Stat
+          title="Active documents"
+          value={s.documents.active}
+          hint={`${s.documents.deleted} deleted (tombstones), ${s.documents.failed} failed`}
+          href="/admin/documents"
+        />
         <Stat title="Searchable chunks" value={s.chunks} hint="current versions only" />
-        <Stat title="Queued / running jobs" value={(s.jobs.queued ?? 0) + (s.jobs.running ?? 0)} hint={`${s.jobs.dead_lettered ?? 0} dead-lettered, ${s.jobs.failed ?? 0} failed`} href="/admin/jobs" />
+        <Stat
+          title="Queued / running jobs"
+          value={(s.jobs.queued ?? 0) + (s.jobs.running ?? 0)}
+          hint={`${s.jobs.dead_lettered ?? 0} dead-lettered, ${s.jobs.failed ?? 0} failed`}
+          href="/admin/jobs"
+        />
         <Stat title="Answers (7 days)" value={s.messages7d} hint={`${s.conversations7d} conversations`} />
         <Stat title="Avg latency (7 days)" value={s.avgLatencyMs7d === null ? "—" : `${Math.round(s.avgLatencyMs7d)} ms`} />
         <Stat title="Abstention rate" value={pct(s.abstentionRate7d)} hint="answers with no sufficient authorized evidence" />
-        <Stat title="Invalid citations" value={pct(s.invalidCitationRate7d)} hint="answers failing server-side citation validation" />
+        <Stat
+          title="Invalid citations"
+          value={pct(s.invalidCitationRate7d)}
+          hint="answers failing server-side citation validation"
+        />
         <Stat title="Feedback (7 days)" value={`👍 ${s.feedback7d.up} · 👎 ${s.feedback7d.down}`} />
         <Stat
           title="Model tokens (7 days)"
           value={(s.tokens7d.prompt + s.tokens7d.completion).toLocaleString("en-US")}
-          hint={ai.mode === "demo" ? "DEMO mode: no model is called, so 0 is expected" : `${s.tokens7d.prompt.toLocaleString("en-US")} prompt / ${s.tokens7d.completion.toLocaleString("en-US")} completion`}
+          hint={
+            ai.mode === "demo"
+              ? "DEMO mode: no model is called, so 0 is expected"
+              : `${s.tokens7d.prompt.toLocaleString("en-US")} prompt / ${s.tokens7d.completion.toLocaleString("en-US")} completion`
+          }
         />
         <Stat
           title="Estimated cost (7 days)"
@@ -62,7 +80,8 @@ export default async function AdminDashboard() {
           ))}
         </ul>
         <p className="mt-2 text-xs text-muted-foreground">
-          Model migrations run from the CLI (<code>npm run embeddings:migrate</code>): register → backfill → activate at 100% coverage.
+          Model migrations run from the CLI (<code>npm run embeddings:migrate</code>): register → backfill → activate at 100%
+          coverage.
         </p>
       </section>
     </>

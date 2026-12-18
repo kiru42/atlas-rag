@@ -21,13 +21,16 @@ const allowedRoot = () => path.resolve(process.env.FILESYSTEM_CONNECTOR_ROOT ?? 
 
 function resolveRoot(ctx: ConnectorContext): string {
   const root = path.resolve(allowedRoot(), String(ctx.scope.root ?? ""));
-  if (root !== allowedRoot() && !root.startsWith(allowedRoot() + path.sep)) throw new PermanentError("filesystem root outside FILESYSTEM_CONNECTOR_ROOT");
+  if (root !== allowedRoot() && !root.startsWith(allowedRoot() + path.sep))
+    throw new PermanentError("filesystem root outside FILESYSTEM_CONNECTOR_ROOT");
   return root;
 }
 
 async function walk(dir: string): Promise<string[]> {
   const entries = await readdir(dir, { withFileTypes: true });
-  const files = await Promise.all(entries.map((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : Promise.resolve([path.join(dir, e.name)]))));
+  const files = await Promise.all(
+    entries.map((e) => (e.isDirectory() ? walk(path.join(dir, e.name)) : Promise.resolve([path.join(dir, e.name)]))),
+  );
   return files.flat();
 }
 
@@ -53,7 +56,12 @@ export function mapSymbolicPrincipals(principals: string[], organizationId: stri
 export class FilesystemConnector implements Connector {
   readonly kind = "filesystem" as const;
   readonly requiresCredentials = false;
-  readonly capabilities = { incremental: true, deletionDetection: "cursor-diff", permissions: "per-item", changeNotifications: false } as const;
+  readonly capabilities = {
+    incremental: true,
+    deletionDetection: "cursor-diff",
+    permissions: "per-item",
+    changeNotifications: false,
+  } as const;
 
   async testConnection(ctx: ConnectorContext) {
     try {
@@ -83,7 +91,8 @@ export class FilesystemConnector implements Connector {
       const hash = sha256(bytes);
       current[rel] = hash;
       if (previous[rel] === hash) continue;
-      const meta: Sidecar = mimeType === "text/markdown" ? (parseFrontMatter(bytes.toString("utf8")).data as Sidecar) : await readSidecar(file);
+      const meta: Sidecar =
+        mimeType === "text/markdown" ? (parseFrontMatter(bytes.toString("utf8")).data as Sidecar) : await readSidecar(file);
       upserts.push({
         sourceItemId: rel,
         title: typeof meta.title === "string" ? meta.title : null,
@@ -105,7 +114,10 @@ export class FilesystemConnector implements Connector {
 
   async getPermissions(ctx: ConnectorContext, item: SourceItem): Promise<string[]> {
     const file = path.join(resolveRoot(ctx), item.sourceItemId);
-    const meta: Sidecar = item.mimeType === "text/markdown" ? (parseFrontMatter(await readFile(file, "utf8")).data as Sidecar) : await readSidecar(file);
+    const meta: Sidecar =
+      item.mimeType === "text/markdown"
+        ? (parseFrontMatter(await readFile(file, "utf8")).data as Sidecar)
+        : await readSidecar(file);
     const acl = Array.isArray(meta.acl) ? meta.acl.map(String) : ctx.defaultPrincipals;
     return mapSymbolicPrincipals(acl, ctx.organizationId);
   }

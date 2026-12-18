@@ -62,12 +62,14 @@ export default async function LoginPage({ searchParams }: PageProps<"/login">) {
           <CardHeader>
             <CardTitle>Demo sign-in (local only)</CardTitle>
             <CardDescription>
-              DEMO authentication: pick a seeded fictional user. There is no password. This mode is refused in production builds unless
-              ALLOW_DEMO_AUTH=true (set only by the local docker compose stack).
+              DEMO authentication: pick a seeded fictional user. There is no password. This mode is refused in production builds
+              unless ALLOW_DEMO_AUTH=true (set only by the local docker compose stack).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-2">
-            {!demoAuthAllowed() && <p className="text-sm text-destructive">Demo authentication is disabled in this environment.</p>}
+            {!demoAuthAllowed() && (
+              <p className="text-sm text-destructive">Demo authentication is disabled in this environment.</p>
+            )}
             {DEMO_USERS.map((u) => (
               <form key={u.email} action={demoSignIn}>
                 <input type="hidden" name="email" value={u.email} />

@@ -12,12 +12,23 @@ import { withSpan } from "@/lib/telemetry/tracing";
 import type { JiraIssue } from "@/lib/tools/jira";
 import { createAtlasMcpServer } from "./server";
 
-export async function callAtlasMcpTool(principal: Principal, tool: "jira_search_issues", args: { release: string | null; openOnly: boolean }, ordinal: number): Promise<EvidenceItem> {
+export async function callAtlasMcpTool(
+  principal: Principal,
+  tool: "jira_search_issues",
+  args: { release: string | null; openOnly: boolean },
+  ordinal: number,
+): Promise<EvidenceItem> {
   return withSpan("atlas.tool.mcp", { "atlas.mcp.server": "atlas-tools", "atlas.mcp.tool": tool }, async () => {
     const c = getConfig();
     const server = createAtlasMcpServer(
       { groups: principal.groups, role: principal.role },
-      { mode: c.JIRA_MODE, baseUrl: c.JIRA_BASE_URL, email: c.JIRA_EMAIL, apiToken: c.JIRA_API_TOKEN, projectKey: c.JIRA_PROJECT_KEY },
+      {
+        mode: c.JIRA_MODE,
+        baseUrl: c.JIRA_BASE_URL,
+        email: c.JIRA_EMAIL,
+        apiToken: c.JIRA_API_TOKEN,
+        projectKey: c.JIRA_PROJECT_KEY,
+      },
     );
     const [clientTransport, serverTransport] = InMemoryTransport.createLinkedPair();
     const client = new Client({ name: "atlas-web", version: "1.0.0" });

@@ -33,7 +33,11 @@ export function getAi(): AiProviders {
     const client = createAzureClient(config);
     cached = {
       mode: "azure",
-      embedder: new AzureEmbeddingProvider(client, config.AZURE_OPENAI_EMBEDDING_DEPLOYMENT!, config.AZURE_OPENAI_EMBEDDING_DIMENSIONS),
+      embedder: new AzureEmbeddingProvider(
+        client,
+        config.AZURE_OPENAI_EMBEDDING_DEPLOYMENT!,
+        config.AZURE_OPENAI_EMBEDDING_DIMENSIONS,
+      ),
       generator: new AzureAnswerGenerator(client, config.AZURE_OPENAI_CHAT_DEPLOYMENT!, config.CHAT_MAX_OUTPUT_TOKENS),
       banner: `Microsoft Foundry — chat: ${config.AZURE_OPENAI_CHAT_DEPLOYMENT}, embeddings: ${config.AZURE_OPENAI_EMBEDDING_DEPLOYMENT}`,
     };

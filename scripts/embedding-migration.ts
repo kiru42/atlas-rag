@@ -28,23 +28,36 @@ async function organizations(): Promise<string[]> {
 async function main() {
   const { positionals, values } = parseArgs({
     allowPositionals: true,
-    options: { key: { type: "string" }, provider: { type: "string" }, deployment: { type: "string" }, dimensions: { type: "string" }, force: { type: "boolean" } },
+    options: {
+      key: { type: "string" },
+      provider: { type: "string" },
+      deployment: { type: "string" },
+      dimensions: { type: "string" },
+      force: { type: "boolean" },
+    },
   });
   const [command] = positionals;
   const key = values.key;
   if (!key) throw new Error("--key is required");
 
   if (command === "register") {
-    await registerModel(OWNER_URL, { key, provider: values.provider as "demo" | "azure", deployment: values.deployment ?? key, dimensions: Number(values.dimensions) });
+    await registerModel(OWNER_URL, {
+      key,
+      provider: values.provider as "demo" | "azure",
+      deployment: values.deployment ?? key,
+      dimensions: Number(values.dimensions),
+    });
     console.log(`registered ${key} (building) and created its HNSW index`);
   } else if (command === "backfill") {
-    for (const org of await organizations()) console.log(`${org}: ${await enqueueReembedding(org, key)} re-embedding jobs enqueued`);
+    for (const org of await organizations())
+      console.log(`${org}: ${await enqueueReembedding(org, key)} re-embedding jobs enqueued`);
   } else if (command === "status") {
     for (const org of await organizations()) console.log(org, await coverage(org, key));
   } else if (command === "activate") {
     for (const org of await organizations()) {
       const c = await coverage(org, key);
-      if (c.ratio < 1 && !values.force) throw new Error(`organization ${org} is only ${(c.ratio * 100).toFixed(1)}% covered; run backfill and wait`);
+      if (c.ratio < 1 && !values.force)
+        throw new Error(`organization ${org} is only ${(c.ratio * 100).toFixed(1)}% covered; run backfill and wait`);
     }
     await activateModel(OWNER_URL, key);
     console.log(`${key} is now active; the previous model is retired`);

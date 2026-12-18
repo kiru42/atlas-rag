@@ -46,7 +46,9 @@ describe("deterministic query router", () => {
 
   it("routes open-ticket questions to the Jira MCP tool", () => {
     const d = routeDeterministic("Which Jira tickets are open?", { now });
-    expect(d.routes).toEqual([{ kind: "mcp", server: "atlas-tools", tool: "jira_search_issues", args: { release: null, openOnly: true } }]);
+    expect(d.routes).toEqual([
+      { kind: "mcp", server: "atlas-tools", tool: "jira_search_issues", args: { release: null, openOnly: true } },
+    ]);
   });
 
   it("combines documents and live Jira for release blockers", () => {

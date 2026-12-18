@@ -76,7 +76,8 @@ function visibility(principals: string[], filters: SearchFilters, start: number)
  * are indexed (and therefore queried) as `halfvec` (up to 4,000).
  */
 export function vectorCast(dimensions: number): string {
-  if (!Number.isInteger(dimensions) || dimensions <= 0 || dimensions > 4000) throw new Error(`unsupported dimensions ${dimensions}`);
+  if (!Number.isInteger(dimensions) || dimensions <= 0 || dimensions > 4000)
+    throw new Error(`unsupported dimensions ${dimensions}`);
   return dimensions > 2000 ? `halfvec(${dimensions})` : `vector(${dimensions})`;
 }
 
@@ -161,7 +162,10 @@ export async function keywordSearch(tx: Tx, p: KeywordSearchParams): Promise<Ret
 }
 
 /** Parent-document retrieval: the larger parent text for matched children. */
-export async function loadParents(tx: Tx, parentIds: string[]): Promise<Map<string, { content: string; tokenCount: number; contentHash: string }>> {
+export async function loadParents(
+  tx: Tx,
+  parentIds: string[],
+): Promise<Map<string, { content: string; tokenCount: number; contentHash: string }>> {
   if (parentIds.length === 0) return new Map();
   const r = await tx.client.query<{ id: string; content: string; token_count: number; content_sha256: string }>(
     "SELECT id, content, token_count, content_sha256 FROM document_chunks WHERE id = ANY($1::uuid[])",

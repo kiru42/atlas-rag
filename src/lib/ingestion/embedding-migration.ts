@@ -49,7 +49,10 @@ export async function enqueueReembedding(organizationId: string, modelKey: strin
 }
 
 /** Step 3: share of live, embeddable chunks that have a vector for `modelKey`. */
-export async function coverage(organizationId: string, modelKey: string): Promise<{ total: number; covered: number; ratio: number }> {
+export async function coverage(
+  organizationId: string,
+  modelKey: string,
+): Promise<{ total: number; covered: number; ratio: number }> {
   return withTenant("worker", workerContext(organizationId), async ({ client }) => {
     const r = await client.query<{ total: string; covered: string }>(
       `SELECT count(*) AS total, count(e.chunk_id) AS covered
@@ -71,9 +74,13 @@ export async function activateModel(ownerUrl: string, modelKey: string): Promise
   await client.connect();
   try {
     await client.query("BEGIN");
-    const m = await client.query<{ provider: string }>("SELECT provider FROM embedding_models WHERE key = $1 FOR UPDATE", [modelKey]);
+    const m = await client.query<{ provider: string }>("SELECT provider FROM embedding_models WHERE key = $1 FOR UPDATE", [
+      modelKey,
+    ]);
     if (!m.rows[0]) throw new Error(`unknown model ${modelKey}`);
-    await client.query("UPDATE embedding_models SET status = 'retired' WHERE provider = $1 AND status = 'active'", [m.rows[0].provider]);
+    await client.query("UPDATE embedding_models SET status = 'retired' WHERE provider = $1 AND status = 'active'", [
+      m.rows[0].provider,
+    ]);
     await client.query("UPDATE embedding_models SET status = 'active', activated_at = now() WHERE key = $1", [modelKey]);
     await client.query("COMMIT");
   } catch (error) {

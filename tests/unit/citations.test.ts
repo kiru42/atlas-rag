@@ -2,7 +2,11 @@ import { describe, expect, it } from "vitest";
 import { extractCitationMarkers, stripInvalidCitations, validateCitations, type CitableSource } from "@/lib/generation/citations";
 
 const sources: CitableSource[] = [
-  { ordinal: 1, id: "chunk-remote", content: "Employees may work remotely up to three days per week. A monthly allowance of EUR 40 covers internet costs." },
+  {
+    ordinal: 1,
+    id: "chunk-remote",
+    content: "Employees may work remotely up to three days per week. A monthly allowance of EUR 40 covers internet costs.",
+  },
   { ordinal: 2, id: "chunk-vpn", content: "Use the VPN on every network that is not the office network." },
 ];
 
@@ -18,7 +22,10 @@ describe("extractCitationMarkers", () => {
 
 describe("validateCitations", () => {
   it("accepts a grounded, cited answer", () => {
-    const r = validateCitations("You can work remotely up to three days per week [1]. Always use the VPN outside the office [2].", sources);
+    const r = validateCitations(
+      "You can work remotely up to three days per week [1]. Always use the VPN outside the office [2].",
+      sources,
+    );
     expect(r.valid).toBe(true);
     expect(r.cited).toEqual([1, 2]);
     expect(r.invalid).toEqual([]);

@@ -49,7 +49,12 @@ function piecesFor(text: string, span: Span, o: ChunkingOptions): Piece[] {
         exactTokens: i < all.length - 1 ? o.maxTokens : undefined,
       }));
     case "recursive":
-      return splitRecursive(text, span, o.maxTokens, o.overlapTokens).map((s) => ({ ...s, headingPath: [], kind: "leaf", parentPiece: null }));
+      return splitRecursive(text, span, o.maxTokens, o.overlapTokens).map((s) => ({
+        ...s,
+        headingPath: [],
+        kind: "leaf",
+        parentPiece: null,
+      }));
     case "markdown":
       return chunkMarkdown(text, span, o.maxTokens, o.overlapTokens).map((s) => ({ ...s, kind: "leaf", parentPiece: null }));
     case "parent-child": {

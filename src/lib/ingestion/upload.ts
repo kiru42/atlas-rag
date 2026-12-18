@@ -25,7 +25,8 @@ export class UploadValidationError extends Error {
 
 export function validateUpload(filename: string, bytes: Uint8Array): SupportedMimeType {
   if (bytes.byteLength === 0) throw new UploadValidationError(`${filename}: the file is empty`);
-  if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new UploadValidationError(`${filename}: larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`);
+  if (bytes.byteLength > MAX_UPLOAD_BYTES)
+    throw new UploadValidationError(`${filename}: larger than ${MAX_UPLOAD_BYTES / 1024 / 1024} MB`);
   const mime = mimeTypeForFilename(filename);
   if (!mime) throw new UploadValidationError(`${filename}: unsupported type (allowed: .md, .txt, .html, .csv, .pdf, .docx)`);
   if (!sniffMatches(mime, bytes)) throw new UploadValidationError(`${filename}: content does not match the ${mime} format`);
@@ -33,7 +34,11 @@ export function validateUpload(filename: string, bytes: Uint8Array): SupportedMi
 }
 
 export function slugForFilename(filename: string): string {
-  return filename.toLowerCase().replace(/[^a-z0-9.]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120);
+  return filename
+    .toLowerCase()
+    .replace(/[^a-z0-9.]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 120);
 }
 
 export interface UploadResult {
@@ -48,7 +53,10 @@ export interface UploadResult {
  * Re-uploading a file with the same name creates a new *version* of the same
  * document; re-uploading identical bytes is a no-op.
  */
-export async function registerUpload(principal: Principal, input: { filename: string; bytes: Uint8Array; principals: string[]; title?: string | null }): Promise<UploadResult> {
+export async function registerUpload(
+  principal: Principal,
+  input: { filename: string; bytes: Uint8Array; principals: string[]; title?: string | null },
+): Promise<UploadResult> {
   const mime = validateUpload(input.filename, input.bytes);
   const rawSha = sha256(input.bytes);
   const orgId = principal.organizationId;
@@ -56,10 +64,17 @@ export async function registerUpload(principal: Principal, input: { filename: st
   const principals = input.principals.map((p) => (p === "org:all" ? `org:${orgId}` : p));
 
   const result = await withTenant("app", tenantContextFor(principal, { adminScreen: true }), async (tx) => {
-    const source = await tx.client.query<{ id: string }>("SELECT id FROM data_sources WHERE kind = 'upload' ORDER BY created_at LIMIT 1");
+    const source = await tx.client.query<{ id: string }>(
+      "SELECT id FROM data_sources WHERE kind = 'upload' ORDER BY created_at LIMIT 1",
+    );
     const dataSourceId =
       source.rows[0]?.id ??
-      (await tx.client.query<{ id: string }>("INSERT INTO data_sources (organization_id, kind, name, default_principals) VALUES ($1, 'upload', 'Uploads', '{org:all}') RETURNING id", [orgId])).rows[0]!.id;
+      (
+        await tx.client.query<{ id: string }>(
+          "INSERT INTO data_sources (organization_id, kind, name, default_principals) VALUES ($1, 'upload', 'Uploads', '{org:all}') RETURNING id",
+          [orgId],
+        )
+      ).rows[0]!.id;
     const doc = await tx.client.query<{ id: string; status: string }>(
       `INSERT INTO documents (organization_id, data_source_id, source_item_id, title, mime_type)
        VALUES ($1, $2, $3, $4, $5)
@@ -68,12 +83,32 @@ export async function registerUpload(principal: Principal, input: { filename: st
       [orgId, dataSourceId, `upload:${slugForFilename(input.filename)}`, input.title || input.filename, mime],
     );
     const documentId = doc.rows[0]!.id;
-    const payload: IngestPayload = { blobUri, rawSha256: rawSha, mimeType: mime, filename: input.filename, title: input.title || null, principals, metadata: { uploadedBy: principal.userId } };
+    const payload: IngestPayload = {
+      blobUri,
+      rawSha256: rawSha,
+      mimeType: mime,
+      filename: input.filename,
+      title: input.title || null,
+      principals,
+      metadata: { uploadedBy: principal.userId },
+    };
     const restore = doc.rows[0]!.status === "deleted" ? `:restore:${Date.now()}` : "";
-    const job = await insertJob(tx, { organizationId: orgId, type: "ingest_document", documentId, dataSourceId, idempotencyKey: `ingest:${documentId}:${rawSha}${restore}`, payload });
+    const job = await insertJob(tx, {
+      organizationId: orgId,
+      type: "ingest_document",
+      documentId,
+      dataSourceId,
+      idempotencyKey: `ingest:${documentId}:${rawSha}${restore}`,
+      payload,
+    });
     await tx.client.query(
       `INSERT INTO audit_logs (organization_id, actor_user_id, action, target_type, target_id, details) VALUES ($1, $2, 'document.uploaded', 'document', $3, $4)`,
-      [orgId, principal.userId, documentId, JSON.stringify({ filename: input.filename, bytes: input.bytes.byteLength, sha256: rawSha, jobCreated: job.created })],
+      [
+        orgId,
+        principal.userId,
+        documentId,
+        JSON.stringify({ filename: input.filename, bytes: input.bytes.byteLength, sha256: rawSha, jobCreated: job.created }),
+      ],
     );
     return { documentId, job };
   });

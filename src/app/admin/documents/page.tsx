@@ -14,8 +14,15 @@ export default async function AdminDocumentsPage() {
   const principal = await requireAdmin();
   const [documents, sources] = await Promise.all([
     listDocuments(principal),
-    withTenant("app", tenantContextFor(principal, { adminScreen: true }), async ({ client }) =>
-      (await client.query<{ id: string; name: string; kind: string; last_synced_at: Date | null }>("SELECT id, name, kind, last_synced_at FROM data_sources WHERE kind <> 'upload' ORDER BY name")).rows,
+    withTenant(
+      "app",
+      tenantContextFor(principal, { adminScreen: true }),
+      async ({ client }) =>
+        (
+          await client.query<{ id: string; name: string; kind: string; last_synced_at: Date | null }>(
+            "SELECT id, name, kind, last_synced_at FROM data_sources WHERE kind <> 'upload' ORDER BY name",
+          )
+        ).rows,
     ),
   ]);
   const orgPrincipal = `org:${principal.organizationId}`;
@@ -33,7 +40,11 @@ export default async function AdminDocumentsPage() {
             <li key={s.id} className="flex items-center gap-3">
               <Badge variant="outline">{s.kind}</Badge>
               <span>{s.name}</span>
-              <span className="text-xs text-muted-foreground">{s.last_synced_at ? `last sync ${s.last_synced_at.toISOString().slice(0, 16).replace("T", " ")} UTC` : "never synced"}</span>
+              <span className="text-xs text-muted-foreground">
+                {s.last_synced_at
+                  ? `last sync ${s.last_synced_at.toISOString().slice(0, 16).replace("T", " ")} UTC`
+                  : "never synced"}
+              </span>
               <form action={syncSourceAction}>
                 <input type="hidden" name="dataSourceId" value={s.id} />
                 <Button size="xs" variant="outline" type="submit">
@@ -64,14 +75,22 @@ export default async function AdminDocumentsPage() {
             {documents.map((d) => (
               <TableRow key={d.id} data-testid="document-row">
                 <TableCell className="max-w-xs truncate font-medium">
-                  {d.status === "active" ? <Link href={`/documents/${d.id}`} className="hover:underline">{d.title}</Link> : d.title}
+                  {d.status === "active" ? (
+                    <Link href={`/documents/${d.id}`} className="hover:underline">
+                      {d.title}
+                    </Link>
+                  ) : (
+                    d.title
+                  )}
                 </TableCell>
                 <TableCell className="text-xs">
                   {d.sourceKind} · {d.mimeType.split("/").pop()}
                   {d.language ? ` · ${d.language}` : ""}
                 </TableCell>
                 <TableCell>
-                  <Badge variant={d.status === "active" ? "secondary" : d.status === "failed" ? "destructive" : "outline"}>{d.status}</Badge>
+                  <Badge variant={d.status === "active" ? "secondary" : d.status === "failed" ? "destructive" : "outline"}>
+                    {d.status}
+                  </Badge>
                 </TableCell>
                 <TableCell className="text-xs">{d.versionNumber ? `v${d.versionNumber}` : "—"}</TableCell>
                 <TableCell className="tabular-nums">{d.chunks}</TableCell>
@@ -79,7 +98,12 @@ export default async function AdminDocumentsPage() {
                   {d.status === "active" ? (
                     <form action={updatePermissionsAction} className="flex gap-1">
                       <input type="hidden" name="documentId" value={d.id} />
-                      <Input name="principals" defaultValue={d.principals.map(show).join(", ")} className="h-7 w-56 text-xs" aria-label={`Readers of ${d.title}`} />
+                      <Input
+                        name="principals"
+                        defaultValue={d.principals.map(show).join(", ")}
+                        className="h-7 w-56 text-xs"
+                        aria-label={`Readers of ${d.title}`}
+                      />
                       <Button size="xs" variant="outline" type="submit">
                         Save
                       </Button>

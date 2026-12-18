@@ -41,7 +41,13 @@ function RetrievalRun({ run }: { run: EvaluationRunRow }) {
 }
 
 function AnswerRun({ run }: { run: EvaluationRunRow }) {
-  const rows = run.perQuestion as { id: string; category: string; passed: boolean; checks: Record<string, boolean>; route: string[] }[];
+  const rows = run.perQuestion as {
+    id: string;
+    category: string;
+    passed: boolean;
+    checks: Record<string, boolean>;
+    route: string[];
+  }[];
   return (
     <Table>
       <TableHeader>
@@ -89,8 +95,9 @@ export default async function EvaluationsPage() {
         </form>
       </div>
       <p className="text-sm text-muted-foreground">
-        Dataset <code>eval/datasets/contoso-v1.json</code>, your organization&apos;s questions only. Answer evaluations run from the CLI (<code>npm run eval:answers</code>) because they call the
-        chat model. In DEMO mode these numbers measure this repository&apos;s pipeline with a toy embedder — they say nothing about any real model.
+        Dataset <code>eval/datasets/contoso-v1.json</code>, your organization&apos;s questions only. Answer evaluations run from
+        the CLI (<code>npm run eval:answers</code>) because they call the chat model. In DEMO mode these numbers measure this
+        repository&apos;s pipeline with a toy embedder — they say nothing about any real model.
       </p>
       {runs.length === 0 && <p className="text-sm">No evaluation run yet.</p>}
       {runs.map((run) => (
@@ -103,7 +110,8 @@ export default async function EvaluationsPage() {
             </span>
             {run.config.kind === "answers" && (
               <Badge variant="secondary">
-                {String((run.metrics as { passed?: number }).passed)}/{String((run.metrics as { questions?: number }).questions)} passed
+                {String((run.metrics as { passed?: number }).passed)}/{String((run.metrics as { questions?: number }).questions)}{" "}
+                passed
               </Badge>
             )}
           </div>

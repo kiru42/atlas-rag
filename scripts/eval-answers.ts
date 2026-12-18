@@ -16,7 +16,11 @@ import { evaluateAnswers, loadDataset, saveRuns } from "@/lib/eval/run";
 
 async function main() {
   const { values } = parseArgs({
-    options: { dataset: { type: "string", default: "contoso-v1" }, "no-save": { type: "boolean", default: false }, "min-pass-rate": { type: "string" } },
+    options: {
+      dataset: { type: "string", default: "contoso-v1" },
+      "no-save": { type: "boolean", default: false },
+      "min-pass-rate": { type: "string" },
+    },
   });
   const dataset = await loadDataset(values.dataset);
   console.log(`${getAi().banner}\ndataset ${dataset.name}\n`);
@@ -26,7 +30,9 @@ async function main() {
     const failed = Object.entries(r.checks)
       .filter(([, ok]) => !ok)
       .map(([c]) => c);
-    console.log(`${r.passed ? "PASS" : "FAIL"}  ${r.id.padEnd(5)} ${r.category.padEnd(13)} route=${r.route.join("+").padEnd(10)} ${failed.length ? `failed: ${failed.join(", ")}` : ""}`);
+    console.log(
+      `${r.passed ? "PASS" : "FAIL"}  ${r.id.padEnd(5)} ${r.category.padEnd(13)} route=${r.route.join("+").padEnd(10)} ${failed.length ? `failed: ${failed.join(", ")}` : ""}`,
+    );
   }
   console.log(`\n${summary.passed}/${summary.questions} passed (${(summary.passRate * 100).toFixed(1)}%)`);
   for (const [c, rate] of Object.entries(summary.checks)) console.log(`  ${c.padEnd(20)} ${(rate * 100).toFixed(1)}%`);
@@ -34,7 +40,11 @@ async function main() {
   if (!values["no-save"]) {
     const ids = await saveRuns("answers", dataset, { kind: "answers" }, results, (rows) => {
       const r = rows;
-      return { questions: r.length, passed: r.filter((x) => x.passed).length, passRate: r.filter((x) => x.passed).length / r.length };
+      return {
+        questions: r.length,
+        passed: r.filter((x) => x.passed).length,
+        passRate: r.filter((x) => x.passed).length / r.length,
+      };
     });
     console.log(`\nsaved evaluation_runs: ${ids.join(", ")}`);
   }

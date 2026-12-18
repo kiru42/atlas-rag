@@ -13,7 +13,11 @@ describe("normalization", () => {
   });
 
   it("removes running headers and footers from paginated text", () => {
-    const pages = ["ACME Confidential\nIntro text\nPage 1 of 3", "ACME Confidential\nMiddle text\nPage 2 of 3", "ACME Confidential\nEnd text\nPage 3 of 3"];
+    const pages = [
+      "ACME Confidential\nIntro text\nPage 1 of 3",
+      "ACME Confidential\nMiddle text\nPage 2 of 3",
+      "ACME Confidential\nEnd text\nPage 3 of 3",
+    ];
     expect(removeRepeatedHeadersFooters(pages)).toEqual(["Intro text", "Middle text", "End text"]);
   });
 });
@@ -47,7 +51,10 @@ describe("extraction", () => {
   });
 
   it("extracts DOCX headings as Markdown headings", async () => {
-    const doc = await extractDocument(await seed("onboarding/onboarding-guide.docx"), "application/vnd.openxmlformats-officedocument.wordprocessingml.document");
+    const doc = await extractDocument(
+      await seed("onboarding/onboarding-guide.docx"),
+      "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    );
     expect(doc.title).toBe("Onboarding Guide");
     expect(doc.text).toContain("## First week");
     expect(doc.text).toContain("FIDO2 security key");
@@ -73,6 +80,9 @@ describe("upload validation helpers", () => {
   });
 
   it("parses simple front matter", () => {
-    expect(parseFrontMatter("---\ntitle: A\nacl: [group:hr, org:all]\n---\nBody").data).toEqual({ title: "A", acl: ["group:hr", "org:all"] });
+    expect(parseFrontMatter("---\ntitle: A\nacl: [group:hr, org:all]\n---\nBody").data).toEqual({
+      title: "A",
+      acl: ["group:hr", "org:all"],
+    });
   });
 });

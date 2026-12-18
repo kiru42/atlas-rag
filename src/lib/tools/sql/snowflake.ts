@@ -36,7 +36,9 @@ export function snowflakeJwt(c: SnowflakeConfig, now = Date.now()): string {
   const user = c.user.toUpperCase();
   const iat = Math.floor(now / 1000);
   const header = b64url(JSON.stringify({ alg: "RS256", typ: "JWT" }));
-  const payload = b64url(JSON.stringify({ iss: `${account}.${user}.${fingerprint}`, sub: `${account}.${user}`, iat, exp: iat + 3600 }));
+  const payload = b64url(
+    JSON.stringify({ iss: `${account}.${user}.${fingerprint}`, sub: `${account}.${user}`, iat, exp: iat + 3600 }),
+  );
   const signature = sign("RSA-SHA256", Buffer.from(`${header}.${payload}`), key).toString("base64url");
   return `${header}.${payload}.${signature}`;
 }

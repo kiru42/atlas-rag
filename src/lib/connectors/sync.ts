@@ -70,7 +70,8 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
     return r.rows[0];
   });
   if (!source) throw new PermanentError(`data source ${dataSourceId} not found`);
-  if (source.status === "paused") return { seen: 0, enqueued: 0, unchanged: 0, deleted: 0, failed: 0, pages: 0, status: "ok", errors: [] };
+  if (source.status === "paused")
+    return { seen: 0, enqueued: 0, unchanged: 0, deleted: 0, failed: 0, pages: 0, status: "ok", errors: [] };
 
   const connector = getConnector(source.kind);
   const ctx: ConnectorContext = {
@@ -78,7 +79,9 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
     dataSourceId,
     scope: source.scope,
     defaultPrincipals: source.default_principals.map((p) => (p === "org:all" ? `org:${orgId}` : p)),
-    connection: source.connection_id ? { baseUrl: source.base_url, authType: source.auth_type, secretRef: source.secret_ref } : null,
+    connection: source.connection_id
+      ? { baseUrl: source.base_url, authType: source.auth_type, secretRef: source.secret_ref }
+      : null,
     cursor: source.cursor ?? {},
     getSecret: resolveSecret,
     fetch: deps.fetch ?? fetch,
@@ -107,7 +110,17 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
                  ON CONFLICT (organization_id, data_source_id, source_item_id)
                  DO UPDATE SET title = coalesce($9, documents.title), source_url = EXCLUDED.source_url, mime_type = EXCLUDED.mime_type
                  RETURNING id, status`,
-                [orgId, dataSourceId, item.sourceItemId, item.title ?? item.sourceItemId, item.sourceUrl, item.mimeType, item.language ?? null, JSON.stringify(item.metadata), item.title],
+                [
+                  orgId,
+                  dataSourceId,
+                  item.sourceItemId,
+                  item.title ?? item.sourceItemId,
+                  item.sourceUrl,
+                  item.mimeType,
+                  item.language ?? null,
+                  JSON.stringify(item.metadata),
+                  item.title,
+                ],
               );
               const documentId = doc.rows[0]!.id;
               await replacePermissions(tx, orgId, documentId, principals);
@@ -147,11 +160,16 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
         }
 
         for (const sourceItemId of page.deletions) {
-          const doc = await withTenant("worker", ctxDb, async ({ client }) =>
-            (await client.query<{ id: string }>(
-              "SELECT id FROM documents WHERE data_source_id = $1 AND source_item_id = $2 AND status <> 'deleted'",
-              [dataSourceId, sourceItemId],
-            )).rows[0],
+          const doc = await withTenant(
+            "worker",
+            ctxDb,
+            async ({ client }) =>
+              (
+                await client.query<{ id: string }>(
+                  "SELECT id FROM documents WHERE data_source_id = $1 AND source_item_id = $2 AND status <> 'deleted'",
+                  [dataSourceId, sourceItemId],
+                )
+              ).rows[0],
           );
           if (doc) {
             await deleteDocument(orgId, doc.id, `deleted in source (${source.kind})`, source.retention_days);
@@ -176,7 +194,10 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
     } catch (error) {
       if (error instanceof ConnectorAuthError) {
         await withTenant("worker", ctxDb, ({ client }) =>
-          client.query("UPDATE source_connections SET status = 'error', last_error = $2 WHERE id = $1", [source.connection_id, error.message.slice(0, 500)]),
+          client.query("UPDATE source_connections SET status = 'error', last_error = $2 WHERE id = $1", [
+            source.connection_id,
+            error.message.slice(0, 500),
+          ]),
         );
         throw new PermanentError(`connector authentication failed: ${error.message}`);
       }
@@ -191,7 +212,10 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
          ON CONFLICT (data_source_id) DO UPDATE SET last_status = EXCLUDED.last_status, stats = EXCLUDED.stats, last_synced_at = now()`,
         [orgId, dataSourceId, stats.status, JSON.stringify(stats)],
       );
-      await client.query("UPDATE ingestion_jobs SET progress = progress || $2::jsonb WHERE id = $1", [job.id, JSON.stringify({ sync: stats })]);
+      await client.query("UPDATE ingestion_jobs SET progress = progress || $2::jsonb WHERE id = $1", [
+        job.id,
+        JSON.stringify({ sync: stats }),
+      ]);
       await client.query(
         `INSERT INTO audit_logs (organization_id, actor_type, action, target_type, target_id, details)
          VALUES ($1, 'worker', 'source.synced', 'data_source', $2, $3)`,

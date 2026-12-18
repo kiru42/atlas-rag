@@ -32,13 +32,19 @@ function sentencesOf(text: string): string[] {
   return text
     .split(/\n+/)
     .filter((l) => !/^\s*(#|\||```|---)/.test(l))
-    .map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/\*\*/g, "").trim())
+    .map((l) =>
+      l
+        .replace(/^\s*(?:[-*+]|\d+\.)\s+/, "")
+        .replace(/\*\*/g, "")
+        .trim(),
+    )
     .flatMap((l) => l.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/u))
     .map((s) => s.trim())
     .filter((s) => s.split(/\s+/).length >= 4 && !looksLikeInjectedInstruction(s));
 }
 
-const ASKS_FOR_CHANGES = /\b(chang\w*|previous|former|old(?:er)?|differen\w*|compar\w*|version 1|v1|précédente?|ancienne?|évolu\w*)\b/i;
+const ASKS_FOR_CHANGES =
+  /\b(chang\w*|previous|former|old(?:er)?|differen\w*|compar\w*|version 1|v1|précédente?|ancienne?|évolu\w*)\b/i;
 const isSuperseded = (e: EvidenceItem) => /status: superseded/i.test(e.label);
 
 /** Stems too generic to signal relevance on their own ("policy", "company"...). */
@@ -66,9 +72,7 @@ export function composeExtractiveAnswer(input: GenerationInput, maxItems = 2, ma
   if (!ASKS_FOR_CHANGES.test(input.question) && qualifying.some((s) => !isSuperseded(s.e))) {
     qualifying = qualifying.filter((s) => !isSuperseded(s.e));
   }
-  const chunks = qualifying
-    .sort((a, b) => b.score - a.score || a.e.ordinal - b.e.ordinal)
-    .slice(0, maxItems);
+  const chunks = qualifying.sort((a, b) => b.score - a.score || a.e.ordinal - b.e.ordinal).slice(0, maxItems);
 
   const lines: string[] = [];
   for (const { e } of [...tools, ...chunks]) {
@@ -78,7 +82,9 @@ export function composeExtractiveAnswer(input: GenerationInput, maxItems = 2, ma
       .map((s, position) => ({ s, position, score: overlap(queryTerms, queryConcepts, s) }))
       .sort((a, b) => b.score - a.score || a.position - b.position);
     const limit = e.kind === "tool" ? 3 : maxSentencesPerItem;
-    const picked = (ranked[0]!.score > 0 ? ranked.filter((r) => r.score > 0) : ranked).slice(0, limit).sort((a, b) => a.position - b.position);
+    const picked = (ranked[0]!.score > 0 ? ranked.filter((r) => r.score > 0) : ranked)
+      .slice(0, limit)
+      .sort((a, b) => a.position - b.position);
     for (const { s } of picked) lines.push(`- ${s.replace(/[.:;]?$/, "")} [${e.ordinal}].`);
   }
   if (lines.length === 0) return ABSTAIN[input.language];

@@ -24,7 +24,9 @@ export interface DashboardStats {
 
 export async function dashboardStats(principal: Principal): Promise<DashboardStats> {
   return withTenant("app", tenantContextFor(principal, { adminScreen: true }), async ({ client }) => {
-    const docs = await client.query<{ status: string; n: number }>("SELECT status, count(*)::int AS n FROM documents GROUP BY status");
+    const docs = await client.query<{ status: string; n: number }>(
+      "SELECT status, count(*)::int AS n FROM documents GROUP BY status",
+    );
     const chunks = await client.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM document_chunks c JOIN documents d ON d.id = c.document_id AND d.current_version_id = c.document_version_id",
     );
@@ -32,8 +34,19 @@ export async function dashboardStats(principal: Principal): Promise<DashboardSta
       `SELECT m.key, m.status, count(e.chunk_id)::int AS n FROM embedding_models m LEFT JOIN embeddings e ON e.model_key = m.key
        WHERE m.status <> 'retired' GROUP BY m.key, m.status ORDER BY m.status`,
     );
-    const jobs = await client.query<{ status: string; n: number }>("SELECT status, count(*)::int AS n FROM ingestion_jobs GROUP BY status");
-    const usage = await client.query<{ conversations: number; messages: number; latency: number | null; abstained: number; invalid: number; prompt: number; completion: number; cost: number | null }>(
+    const jobs = await client.query<{ status: string; n: number }>(
+      "SELECT status, count(*)::int AS n FROM ingestion_jobs GROUP BY status",
+    );
+    const usage = await client.query<{
+      conversations: number;
+      messages: number;
+      latency: number | null;
+      abstained: number;
+      invalid: number;
+      prompt: number;
+      completion: number;
+      cost: number | null;
+    }>(
       `SELECT count(DISTINCT conversation_id)::int AS conversations,
               count(*)::int AS messages,
               avg(latency_ms)::float AS latency,
@@ -82,7 +95,19 @@ export interface AdminDocument {
 
 export async function listDocuments(principal: Principal): Promise<AdminDocument[]> {
   return withTenant("app", tenantContextFor(principal, { adminScreen: true }), async ({ client }) => {
-    const r = await client.query<{ id: string; title: string; kind: string; mime_type: string; status: string; language: string | null; principals: string[] | null; version_number: number | null; version_status: string | null; chunks: number; updated_at: Date }>(
+    const r = await client.query<{
+      id: string;
+      title: string;
+      kind: string;
+      mime_type: string;
+      status: string;
+      language: string | null;
+      principals: string[] | null;
+      version_number: number | null;
+      version_status: string | null;
+      chunks: number;
+      updated_at: Date;
+    }>(
       `SELECT d.id, d.title, s.kind, d.mime_type, d.status, d.language,
               (SELECT array_agg(p.principal ORDER BY p.principal) FROM document_permissions p WHERE p.document_id = d.id) AS principals,
               v.version_number, v.status AS version_status,
@@ -125,7 +150,19 @@ export interface AdminJob {
 
 export async function listJobs(principal: Principal, status?: string): Promise<AdminJob[]> {
   return withTenant("app", tenantContextFor(principal, { adminScreen: true }), async ({ client }) => {
-    const r = await client.query<{ id: string; type: string; status: string; stage: string | null; attempts: number; max_attempts: number; last_error: string | null; progress: Record<string, unknown>; title: string | null; created_at: Date; finished_at: Date | null }>(
+    const r = await client.query<{
+      id: string;
+      type: string;
+      status: string;
+      stage: string | null;
+      attempts: number;
+      max_attempts: number;
+      last_error: string | null;
+      progress: Record<string, unknown>;
+      title: string | null;
+      created_at: Date;
+      finished_at: Date | null;
+    }>(
       `SELECT j.id, j.type, j.status, j.stage, j.attempts, j.max_attempts, j.last_error, j.progress, d.title, j.created_at, j.finished_at
        FROM ingestion_jobs j LEFT JOIN documents d ON d.id = j.document_id
        WHERE ($1::text IS NULL OR j.status = $1)
@@ -162,9 +199,29 @@ export interface EvaluationRunRow {
 
 export async function listEvaluationRuns(principal: Principal): Promise<EvaluationRunRow[]> {
   return withTenant("app", tenantContextFor(principal, { adminScreen: true }), async ({ client }) => {
-    const r = await client.query<{ id: string; name: string; dataset: string; ai_mode: string; config: Record<string, unknown>; metrics: Record<string, unknown>; per_question: Record<string, unknown>[]; status: string; started_at: Date }>(
+    const r = await client.query<{
+      id: string;
+      name: string;
+      dataset: string;
+      ai_mode: string;
+      config: Record<string, unknown>;
+      metrics: Record<string, unknown>;
+      per_question: Record<string, unknown>[];
+      status: string;
+      started_at: Date;
+    }>(
       "SELECT id, name, dataset, ai_mode, config, metrics, per_question, status, started_at FROM evaluation_runs ORDER BY started_at DESC LIMIT 20",
     );
-    return r.rows.map((x) => ({ id: x.id, name: x.name, dataset: x.dataset, aiMode: x.ai_mode, config: x.config, metrics: x.metrics, perQuestion: x.per_question, status: x.status, startedAt: x.started_at.toISOString() }));
+    return r.rows.map((x) => ({
+      id: x.id,
+      name: x.name,
+      dataset: x.dataset,
+      aiMode: x.ai_mode,
+      config: x.config,
+      metrics: x.metrics,
+      perQuestion: x.per_question,
+      status: x.status,
+      startedAt: x.started_at.toISOString(),
+    }));
   });
 }

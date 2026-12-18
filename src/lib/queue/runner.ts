@@ -63,7 +63,17 @@ export function createJobRunner(handlers: Record<string, JobHandler>, options: R
     const parent = restoreTraceContext(delivered.traceContext);
     try {
       if (!handler) throw new PermanentError(`no handler for job type ${job.type}`);
-      await withSpan("atlas.job", { "atlas.job.id": job.id, "atlas.job.type": job.type, "atlas.job.attempt": job.attempts, "atlas.org.id": job.organization_id }, () => handler(job), parent);
+      await withSpan(
+        "atlas.job",
+        {
+          "atlas.job.id": job.id,
+          "atlas.job.type": job.type,
+          "atlas.job.attempt": job.attempts,
+          "atlas.org.id": job.organization_id,
+        },
+        () => handler(job),
+        parent,
+      );
       await withTenant("worker", ctx, ({ client }) =>
         client.query(
           `UPDATE ingestion_jobs SET status = 'completed', stage = NULL, finished_at = now(), locked_by = NULL

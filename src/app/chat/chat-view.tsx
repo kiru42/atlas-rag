@@ -33,7 +33,10 @@ export async function ChatView({ conversationId }: { conversationId: string | nu
         <ul className="space-y-1" data-testid="conversation-list">
           {conversations.map((c) => (
             <li key={c.id}>
-              <Link href={`/chat/${c.id}`} className={`block truncate rounded px-2 py-1 hover:bg-muted ${c.id === conversationId ? "bg-muted font-medium" : ""}`}>
+              <Link
+                href={`/chat/${c.id}`}
+                className={`block truncate rounded px-2 py-1 hover:bg-muted ${c.id === conversationId ? "bg-muted font-medium" : ""}`}
+              >
                 {c.title}
               </Link>
             </li>

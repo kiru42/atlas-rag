@@ -28,9 +28,13 @@ async function once(url: string, o: HttpOptions): Promise<Response> {
   });
   if (res.ok) return res;
   const detail = (await res.text().catch(() => "")).slice(0, 300);
-  if (res.status === 401 || res.status === 403) throw new ConnectorAuthError(`${res.status} from ${new URL(url).host}: ${detail}`);
+  if (res.status === 401 || res.status === 403)
+    throw new ConnectorAuthError(`${res.status} from ${new URL(url).host}: ${detail}`);
   if (res.status === 429 || res.status >= 500) {
-    throw new RetryableError(`${res.status} from ${new URL(url).host}`, { status: res.status, retryAfterMs: parseRetryAfter(res.headers.get("retry-after")) });
+    throw new RetryableError(`${res.status} from ${new URL(url).host}`, {
+      status: res.status,
+      retryAfterMs: parseRetryAfter(res.headers.get("retry-after")),
+    });
   }
   throw new PermanentError(`${res.status} from ${new URL(url).host}: ${detail}`);
 }

@@ -5,7 +5,11 @@
  */
 import { getConfig } from "@/lib/config";
 
-export function estimateCostUsd(usage: { promptTokens: number | null; completionTokens: number | null; embeddingTokens: number | null }): number | null {
+export function estimateCostUsd(usage: {
+  promptTokens: number | null;
+  completionTokens: number | null;
+  embeddingTokens: number | null;
+}): number | null {
   const c = getConfig();
   if (c.AI_MODE === "demo") return 0; // nothing billable is called in demo mode
   const parts: number[] = [];

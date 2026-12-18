@@ -63,7 +63,10 @@ export const organizationMembers = pgTable(
     organizationId: orgId(),
     userId: uuid("user_id").notNull(),
     role: text("role", { enum: ["admin", "member", "viewer"] }).notNull(),
-    groups: text("groups").array().notNull().default(sql`'{}'`),
+    groups: text("groups")
+      .array()
+      .notNull()
+      .default(sql`'{}'`),
     createdAt: ts("created_at").notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.organizationId, t.userId] })],
@@ -75,9 +78,13 @@ export const sourceConnections = pgTable("source_connections", {
   kind: text("kind", { enum: ["filesystem", "confluence", "sharepoint", "jira", "snowflake", "fx_rates"] }).notNull(),
   name: text("name").notNull(),
   baseUrl: text("base_url"),
-  authType: text("auth_type", { enum: ["none", "api_token", "oauth_client_credentials", "managed_identity", "key_pair"] }).notNull(),
+  authType: text("auth_type", {
+    enum: ["none", "api_token", "oauth_client_credentials", "managed_identity", "key_pair"],
+  }).notNull(),
   secretRef: text("secret_ref"),
-  status: text("status", { enum: ["untested", "ok", "error"] }).notNull().default("untested"),
+  status: text("status", { enum: ["untested", "ok", "error"] })
+    .notNull()
+    .default("untested"),
   lastTestedAt: ts("last_tested_at"),
   lastError: text("last_error"),
   createdAt: ts("created_at").notNull().defaultNow(),
@@ -91,9 +98,14 @@ export const dataSources = pgTable("data_sources", {
   name: text("name").notNull(),
   scope: meta("scope"),
   ingestionRules: meta("ingestion_rules"),
-  defaultPrincipals: text("default_principals").array().notNull().default(sql`'{}'`),
+  defaultPrincipals: text("default_principals")
+    .array()
+    .notNull()
+    .default(sql`'{}'`),
   syncIntervalMinutes: integer("sync_interval_minutes"),
-  status: text("status", { enum: ["active", "paused"] }).notNull().default("active"),
+  status: text("status", { enum: ["active", "paused"] })
+    .notNull()
+    .default("active"),
   lastSyncedAt: ts("last_synced_at"),
   createdAt: ts("created_at").notNull().defaultNow(),
 });
@@ -108,7 +120,9 @@ export const documents = pgTable("documents", {
   mimeType: text("mime_type").notNull(),
   language: text("language"),
   currentVersionId: uuid("current_version_id"),
-  status: text("status", { enum: ["pending", "active", "failed", "deleted"] }).notNull().default("pending"),
+  status: text("status", { enum: ["pending", "active", "failed", "deleted"] })
+    .notNull()
+    .default("pending"),
   metadata: meta(),
   createdAt: ts("created_at").notNull().defaultNow(),
   updatedAt: ts("updated_at").notNull().defaultNow(),
@@ -129,7 +143,9 @@ export const documentVersions = pgTable("document_versions", {
   pageCount: integer("page_count"),
   chunkingStrategy: text("chunking_strategy"),
   chunkingConfig: jsonb("chunking_config"),
-  status: text("status", { enum: ["processing", "ready", "superseded", "failed"] }).notNull().default("processing"),
+  status: text("status", { enum: ["processing", "ready", "superseded", "failed"] })
+    .notNull()
+    .default("processing"),
   error: text("error"),
   createdAt: ts("created_at").notNull().defaultNow(),
   indexedAt: ts("indexed_at"),
@@ -140,8 +156,12 @@ export const documentPermissions = pgTable("document_permissions", {
   organizationId: orgId(),
   documentId: uuid("document_id").notNull(),
   principal: text("principal").notNull(),
-  permission: text("permission", { enum: ["read"] }).notNull().default("read"),
-  origin: text("origin", { enum: ["connector", "manual", "default"] }).notNull().default("connector"),
+  permission: text("permission", { enum: ["read"] })
+    .notNull()
+    .default("read"),
+  origin: text("origin", { enum: ["connector", "manual", "default"] })
+    .notNull()
+    .default("connector"),
   syncedAt: ts("synced_at").notNull().defaultNow(),
 });
 
@@ -151,7 +171,9 @@ export const documentChunks = pgTable("document_chunks", {
   documentId: uuid("document_id").notNull(),
   documentVersionId: uuid("document_version_id").notNull(),
   chunkIndex: integer("chunk_index").notNull(),
-  kind: text("kind", { enum: ["leaf", "parent", "child"] }).notNull().default("leaf"),
+  kind: text("kind", { enum: ["leaf", "parent", "child"] })
+    .notNull()
+    .default("leaf"),
   parentChunkId: uuid("parent_chunk_id"),
   content: text("content").notNull(),
   contentSha256: text("content_sha256").notNull(),
@@ -172,7 +194,9 @@ export const embeddingModels = pgTable("embedding_models", {
   provider: text("provider", { enum: ["demo", "azure"] }).notNull(),
   deployment: text("deployment").notNull(),
   dimensions: integer("dimensions").notNull(),
-  status: text("status", { enum: ["building", "active", "retired"] }).notNull().default("building"),
+  status: text("status", { enum: ["building", "active", "retired"] })
+    .notNull()
+    .default("building"),
   createdAt: ts("created_at").notNull().defaultNow(),
   activatedAt: ts("activated_at"),
 });
@@ -295,7 +319,9 @@ export const evaluationRuns = pgTable("evaluation_runs", {
   config: jsonb("config").$type<Record<string, unknown>>().notNull(),
   metrics: meta("metrics"),
   perQuestion: jsonb("per_question").$type<unknown[]>().notNull().default([]),
-  status: text("status", { enum: ["running", "completed", "failed"] }).notNull().default("running"),
+  status: text("status", { enum: ["running", "completed", "failed"] })
+    .notNull()
+    .default("running"),
   startedAt: ts("started_at").notNull().defaultNow(),
   finishedAt: ts("finished_at"),
 });
@@ -304,7 +330,9 @@ export const auditLogs = pgTable("audit_logs", {
   id: bigint("id", { mode: "number" }).primaryKey().generatedAlwaysAsIdentity(),
   organizationId: orgId(),
   actorUserId: uuid("actor_user_id"),
-  actorType: text("actor_type", { enum: ["user", "worker", "system"] }).notNull().default("user"),
+  actorType: text("actor_type", { enum: ["user", "worker", "system"] })
+    .notNull()
+    .default("user"),
   action: text("action").notNull(),
   targetType: text("target_type"),
   targetId: text("target_id"),

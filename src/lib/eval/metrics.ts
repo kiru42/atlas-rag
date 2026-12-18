@@ -17,13 +17,21 @@ function dedupe(ranked: readonly string[]): string[] {
 
 export function precisionAtK(ranked: readonly string[], relevant: readonly string[], k: number): number {
   const rel = new Set(relevant);
-  return dedupe(ranked).slice(0, k).filter((id) => rel.has(id)).length / k;
+  return (
+    dedupe(ranked)
+      .slice(0, k)
+      .filter((id) => rel.has(id)).length / k
+  );
 }
 
 export function recallAtK(ranked: readonly string[], relevant: readonly string[], k: number): number {
   if (relevant.length === 0) return 0;
   const rel = new Set(relevant);
-  return dedupe(ranked).slice(0, k).filter((id) => rel.has(id)).length / rel.size;
+  return (
+    dedupe(ranked)
+      .slice(0, k)
+      .filter((id) => rel.has(id)).length / rel.size
+  );
 }
 
 export function mrr(ranked: readonly string[], relevant: readonly string[]): number {
@@ -62,9 +70,17 @@ export function retrievalMetrics(ranked: readonly string[], relevant: readonly s
   };
 }
 
-export function averageMetrics(list: readonly (RetrievalMetrics | null)[]): (Omit<RetrievalMetrics, "k"> & { count: number }) | null {
+export function averageMetrics(
+  list: readonly (RetrievalMetrics | null)[],
+): (Omit<RetrievalMetrics, "k"> & { count: number }) | null {
   const xs = list.filter((m): m is RetrievalMetrics => m !== null);
   if (xs.length === 0) return null;
   const avg = (f: (m: RetrievalMetrics) => number) => xs.reduce((s, m) => s + f(m), 0) / xs.length;
-  return { count: xs.length, precisionAtK: avg((m) => m.precisionAtK), recallAtK: avg((m) => m.recallAtK), mrr: avg((m) => m.mrr), ndcgAtK: avg((m) => m.ndcgAtK) };
+  return {
+    count: xs.length,
+    precisionAtK: avg((m) => m.precisionAtK),
+    recallAtK: avg((m) => m.recallAtK),
+    mrr: avg((m) => m.mrr),
+    ndcgAtK: avg((m) => m.ndcgAtK),
+  };
 }

@@ -3,7 +3,10 @@ import { principalsFor, type Principal } from "@/lib/auth/principal";
 import { getPool } from "@/lib/db/pool";
 
 /** Owner (superuser locally) — only for test setup/inspection, never for assertions about access. */
-export async function ownerQuery<T extends pg.QueryResultRow = pg.QueryResultRow>(sql: string, params: unknown[] = []): Promise<T[]> {
+export async function ownerQuery<T extends pg.QueryResultRow = pg.QueryResultRow>(
+  sql: string,
+  params: unknown[] = [],
+): Promise<T[]> {
   const c = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
   await c.connect();
   try {

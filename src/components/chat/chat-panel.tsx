@@ -30,7 +30,10 @@ interface Props {
 const transport = new DefaultChatTransport<AtlasUIMessage>({
   api: "/api/chat",
   prepareSendMessagesRequest: ({ messages, body }) => ({
-    body: { question: textOf(messages.at(-1)!), conversationId: (body as { conversationId?: string | null } | undefined)?.conversationId ?? null },
+    body: {
+      question: textOf(messages.at(-1)!),
+      conversationId: (body as { conversationId?: string | null } | undefined)?.conversationId ?? null,
+    },
   }),
 });
 
@@ -75,7 +78,11 @@ function Feedback({ messageId }: { messageId: string }) {
   const [sent, setSent] = useState<1 | -1 | null>(null);
   async function send(rating: 1 | -1) {
     const reason = rating === -1 ? "incorrect" : null;
-    const res = await fetch("/api/feedback", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ messageId, rating, reason }) });
+    const res = await fetch("/api/feedback", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ messageId, rating, reason }),
+    });
     if (res.ok) setSent(rating);
   }
   return (
@@ -102,7 +109,9 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
   const validation = partData<ValidationInfo>(message, "data-validation");
   const route = partData<RouteInfo>(message, "data-route");
   const info = partData<MessageInfo>(message, "data-message");
-  const notices = message.parts.filter((p) => p.type === "data-notice").map((p) => (p as unknown as { data: { text: string } }).data.text);
+  const notices = message.parts
+    .filter((p) => p.type === "data-notice")
+    .map((p) => (p as unknown as { data: { text: string } }).data.text);
   const text = textOf(message);
   const active = sources.find((s) => s.ordinal === selected);
 
@@ -117,7 +126,11 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
         )}
         {validation && (
           <Badge variant={validation.valid ? "secondary" : "destructive"} data-testid="validation-badge">
-            {validation.abstained ? "abstained (no sufficient evidence)" : validation.valid ? "citations verified" : `citation issues: ${validation.invalid.length} unknown, ${validation.unsupportedSentences} unsupported, ${validation.uncitedSentences} uncited`}
+            {validation.abstained
+              ? "abstained (no sufficient evidence)"
+              : validation.valid
+                ? "citations verified"
+                : `citation issues: ${validation.invalid.length} unknown, ${validation.unsupportedSentences} unsupported, ${validation.uncitedSentences} uncited`}
           </Badge>
         )}
         {info && <span className="text-muted-foreground">{info.latencyMs} ms</span>}
@@ -133,7 +146,9 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
       </div>
       {sources.length > 0 && (
         <details open={selected !== null} className="text-sm">
-          <summary className="cursor-pointer text-xs text-muted-foreground">{sources.length} sources provided to the model</summary>
+          <summary className="cursor-pointer text-xs text-muted-foreground">
+            {sources.length} sources provided to the model
+          </summary>
           <ol className="mt-2 space-y-2">
             {sources.map((s) => (
               <li
@@ -144,7 +159,10 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-semibold">[{s.ordinal}]</span>
                   {s.documentId ? (
-                    <Link className="font-medium hover:underline" href={`/documents/${s.documentId}${s.chunkId ? `?chunk=${s.chunkId}` : ""}`}>
+                    <Link
+                      className="font-medium hover:underline"
+                      href={`/documents/${s.documentId}${s.chunkId ? `?chunk=${s.chunkId}` : ""}`}
+                    >
                       {s.label}
                     </Link>
                   ) : (
@@ -154,7 +172,9 @@ function AssistantMessage({ message, aiMode }: { message: AtlasUIMessage; aiMode
                   {s.headingPath && <span className="text-xs text-muted-foreground">› {s.headingPath}</span>}
                   {s.pageNumber && <span className="text-xs text-muted-foreground">p. {s.pageNumber}</span>}
                   {s.asOf && <span className="text-xs text-muted-foreground">as of {s.asOf}</span>}
-                  {validation && !validation.cited.includes(s.ordinal) && <span className="text-xs text-muted-foreground">(not cited)</span>}
+                  {validation && !validation.cited.includes(s.ordinal) && (
+                    <span className="text-xs text-muted-foreground">(not cited)</span>
+                  )}
                 </div>
                 <p className="mt-1 whitespace-pre-wrap text-xs text-muted-foreground">{s.snippet}</p>
               </li>
@@ -196,7 +216,10 @@ export function ChatPanel({ conversationId, initialMessages, suggestions, aiMode
       <div className="flex-1 space-y-4" data-testid="messages">
         {messages.length === 0 && (
           <div className="space-y-3">
-            <p className="text-sm text-muted-foreground">Ask a question about Contoso&apos;s documents, data or live systems. Answers only use sources you are allowed to read.</p>
+            <p className="text-sm text-muted-foreground">
+              Ask a question about Contoso&apos;s documents, data or live systems. Answers only use sources you are allowed to
+              read.
+            </p>
             <div className="flex flex-wrap gap-2">
               {suggestions.map((s) => (
                 <Button key={s} variant="outline" size="sm" onClick={() => submit(s)}>
@@ -208,7 +231,11 @@ export function ChatPanel({ conversationId, initialMessages, suggestions, aiMode
         )}
         {messages.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="ml-auto max-w-[80%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground" data-testid="user-message">
+            <div
+              key={m.id}
+              className="ml-auto max-w-[80%] rounded-lg bg-primary px-4 py-2 text-sm text-primary-foreground"
+              data-testid="user-message"
+            >
               {textOf(m)}
             </div>
           ) : (

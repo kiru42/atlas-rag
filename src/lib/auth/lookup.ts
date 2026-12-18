@@ -7,10 +7,15 @@ import { getPool } from "@/lib/db/pool";
 import { principalsFor, type Principal } from "./principal";
 
 export async function principalForEmail(email: string): Promise<Principal> {
-  const r = await getPool("app").query<{ user_id: string; display_name: string; organization_id: string; organization_slug: string; organization_name: string; role: Principal["role"]; groups: string[] }>(
-    "SELECT * FROM app_resolve_login($1, NULL)",
-    [email],
-  );
+  const r = await getPool("app").query<{
+    user_id: string;
+    display_name: string;
+    organization_id: string;
+    organization_slug: string;
+    organization_name: string;
+    role: Principal["role"];
+    groups: string[];
+  }>("SELECT * FROM app_resolve_login($1, NULL)", [email]);
   const row = r.rows[0];
   if (!row) throw new Error(`unknown user ${email}`);
   return {

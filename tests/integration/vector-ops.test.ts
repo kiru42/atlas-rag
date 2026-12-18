@@ -30,13 +30,16 @@ describe("pgvector operators", () => {
       // plan shows whether the HNSW index is *applicable*.
       await client.query("DROP INDEX embeddings_input_hash_idx");
       await client.query("SET LOCAL enable_seqscan = off");
-      const plan = async (sql: string) => (await client.query(`EXPLAIN ${sql}`, [vec])).rows.map((x) => x["QUERY PLAN"]).join("\n");
+      const plan = async (sql: string) =>
+        (await client.query(`EXPLAIN ${sql}`, [vec])).rows.map((x) => x["QUERY PLAN"]).join("\n");
       const withIndex = await plan(
         `SELECT chunk_id FROM embeddings WHERE model_key = 'demo/hash-ngram-v1/384'
          ORDER BY embedding::vector(384) <=> $1::vector(384) LIMIT 5`,
       );
       // Without the model predicate the partial index is not applicable.
-      const withoutPredicate = await plan(`SELECT chunk_id FROM embeddings ORDER BY embedding::vector(384) <=> $1::vector(384) LIMIT 5`);
+      const withoutPredicate = await plan(
+        `SELECT chunk_id FROM embeddings ORDER BY embedding::vector(384) <=> $1::vector(384) LIMIT 5`,
+      );
       expect(withIndex).toContain("Index Scan using embeddings_hnsw_demo_hash_ngram_v1_384");
       expect(withoutPredicate).not.toContain("embeddings_hnsw_demo_hash_ngram_v1_384");
     } finally {
@@ -46,7 +49,9 @@ describe("pgvector operators", () => {
   });
 
   it("stores vectors of the model's dimension in a dimension-less column", async () => {
-    const rows = await ownerQuery<{ model_key: string; dims: number }>("SELECT model_key, vector_dims(embedding) AS dims FROM embeddings GROUP BY 1, 2");
+    const rows = await ownerQuery<{ model_key: string; dims: number }>(
+      "SELECT model_key, vector_dims(embedding) AS dims FROM embeddings GROUP BY 1, 2",
+    );
     expect(rows).toContainEqual({ model_key: "demo/hash-ngram-v1/384", dims: 384 });
   });
 

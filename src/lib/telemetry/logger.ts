@@ -12,7 +12,18 @@ type Level = "debug" | "info" | "warn" | "error";
 const ORDER: Record<Level, number> = { debug: 10, info: 20, warn: 30, error: 40 };
 
 /** Keys whose values are user or document content. */
-export const CONTENT_KEYS = new Set(["content", "text", "prompt", "question", "answer", "query", "chunk", "messages", "evidence", "body"]);
+export const CONTENT_KEYS = new Set([
+  "content",
+  "text",
+  "prompt",
+  "question",
+  "answer",
+  "query",
+  "chunk",
+  "messages",
+  "evidence",
+  "body",
+]);
 
 export function redact(fields: Record<string, unknown>, logContent: boolean): Record<string, unknown> {
   if (logContent) return fields;

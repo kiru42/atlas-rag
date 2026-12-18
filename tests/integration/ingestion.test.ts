@@ -50,20 +50,34 @@ describe("ingestion lifecycle", () => {
     const up = await registerUpload(alice, { filename: "parking-policy.md", bytes: enc(v2), principals: ["org:all"] });
     expect(up.created).toBe(true);
     await run();
-    const versions = await ownerQuery<{ version_number: number; status: string }>("SELECT version_number, status FROM document_versions WHERE document_id = $1 ORDER BY 1", [documentId]);
-    expect(versions).toEqual([{ version_number: 1, status: "superseded" }, { version_number: 2, status: "ready" }]);
-    const chunks = await ownerQuery("SELECT DISTINCT document_version_id FROM document_chunks WHERE document_id = $1", [documentId]);
+    const versions = await ownerQuery<{ version_number: number; status: string }>(
+      "SELECT version_number, status FROM document_versions WHERE document_id = $1 ORDER BY 1",
+      [documentId],
+    );
+    expect(versions).toEqual([
+      { version_number: 1, status: "superseded" },
+      { version_number: 2, status: "ready" },
+    ]);
+    const chunks = await ownerQuery("SELECT DISTINCT document_version_id FROM document_chunks WHERE document_id = $1", [
+      documentId,
+    ]);
     expect(chunks).toHaveLength(1); // superseded chunks are removed
     const david = await principal("david@contoso.example");
     const r = await retrieve(david, "PARK-7781 parking badge", { topK: 5 });
-    const texts = r.chunks.filter((c) => c.documentId === documentId).map((c) => c.content).join("\n");
+    const texts = r.chunks
+      .filter((c) => c.documentId === documentId)
+      .map((c) => c.content)
+      .join("\n");
     expect(texts).toContain("two years");
     expect(texts).not.toContain("one year.");
   });
 
   it("never exposes a version that is still being processed", async () => {
     // Simulate a worker that crashed mid-way: a 'processing' version with chunks.
-    const [doc] = await ownerQuery<{ organization_id: string; current_version_id: string }>("SELECT organization_id, current_version_id FROM documents WHERE id = $1", [documentId]);
+    const [doc] = await ownerQuery<{ organization_id: string; current_version_id: string }>(
+      "SELECT organization_id, current_version_id FROM documents WHERE id = $1",
+      [documentId],
+    );
     const [ver] = await ownerQuery<{ id: string }>(
       `INSERT INTO document_versions (organization_id, document_id, version_number, raw_sha256, blob_uri, status)
        VALUES ($1, $2, 99, repeat('a', 64), 'local://none', 'processing') RETURNING id`,
@@ -89,7 +103,10 @@ describe("ingestion lifecycle", () => {
       );
     });
     await run();
-    const [doc] = await ownerQuery<{ status: string; purge_after: string | null; current_version_id: string | null }>("SELECT status, purge_after, current_version_id FROM documents WHERE id = $1", [documentId]);
+    const [doc] = await ownerQuery<{ status: string; purge_after: string | null; current_version_id: string | null }>(
+      "SELECT status, purge_after, current_version_id FROM documents WHERE id = $1",
+      [documentId],
+    );
     expect(doc).toMatchObject({ status: "deleted", current_version_id: null });
     expect(doc!.purge_after).not.toBeNull();
     expect(await ownerQuery("SELECT 1 FROM document_chunks WHERE document_id = $1", [documentId])).toHaveLength(0);
@@ -110,13 +127,21 @@ describe("ingestion lifecycle", () => {
 
   it("rejects invalid uploads before storing anything", async () => {
     const alice = await principal("alice@contoso.example");
-    await expect(registerUpload(alice, { filename: "malware.pdf", bytes: enc("MZ this is not a pdf"), principals: [] })).rejects.toBeInstanceOf(UploadValidationError);
-    await expect(registerUpload(alice, { filename: "deck.pptx", bytes: enc("x"), principals: [] })).rejects.toThrow(/unsupported/);
-    await expect(registerUpload(alice, { filename: "empty.md", bytes: new Uint8Array(), principals: [] })).rejects.toThrow(/empty/);
+    await expect(
+      registerUpload(alice, { filename: "malware.pdf", bytes: enc("MZ this is not a pdf"), principals: [] }),
+    ).rejects.toBeInstanceOf(UploadValidationError);
+    await expect(registerUpload(alice, { filename: "deck.pptx", bytes: enc("x"), principals: [] })).rejects.toThrow(
+      /unsupported/,
+    );
+    await expect(registerUpload(alice, { filename: "empty.md", bytes: new Uint8Array(), principals: [] })).rejects.toThrow(
+      /empty/,
+    );
   });
 
   it("refuses uploads from non-admins", async () => {
     const bob = await principal("bob@contoso.example");
-    await expect(registerUpload(bob, { filename: "x.md", bytes: enc("# x\n\nhello world text"), principals: [] })).rejects.toThrow(/admin/);
+    await expect(
+      registerUpload(bob, { filename: "x.md", bytes: enc("# x\n\nhello world text"), principals: [] }),
+    ).rejects.toThrow(/admin/);
   });
 });

@@ -91,10 +91,18 @@ const schema = z
       }
     }
     if (c.QUEUE_DRIVER === "servicebus" && !c.SERVICE_BUS_FQDN) {
-      ctx.addIssue({ code: "custom", path: ["SERVICE_BUS_FQDN"], message: "SERVICE_BUS_FQDN is required when QUEUE_DRIVER=servicebus" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["SERVICE_BUS_FQDN"],
+        message: "SERVICE_BUS_FQDN is required when QUEUE_DRIVER=servicebus",
+      });
     }
     if (c.STORAGE_DRIVER === "azure" && !c.AZURE_STORAGE_ACCOUNT_URL) {
-      ctx.addIssue({ code: "custom", path: ["AZURE_STORAGE_ACCOUNT_URL"], message: "AZURE_STORAGE_ACCOUNT_URL is required when STORAGE_DRIVER=azure" });
+      ctx.addIssue({
+        code: "custom",
+        path: ["AZURE_STORAGE_ACCOUNT_URL"],
+        message: "AZURE_STORAGE_ACCOUNT_URL is required when STORAGE_DRIVER=azure",
+      });
     }
   });
 

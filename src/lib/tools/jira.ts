@@ -78,15 +78,23 @@ export interface JiraClientConfig {
   fetch?: typeof fetch;
 }
 
-export async function searchIssues(c: JiraClientConfig, args: { release: string | null; openOnly: boolean }): Promise<{ issues: JiraIssue[]; source: string; jql: string }> {
+export async function searchIssues(
+  c: JiraClientConfig,
+  args: { release: string | null; openOnly: boolean },
+): Promise<{ issues: JiraIssue[]; source: string; jql: string }> {
   const jql = buildJql(c.projectKey, args);
   if (c.mode === "fixture") {
-    const raw = JSON.parse(await readFile(path.resolve(process.cwd(), "tests/fixtures/connectors/jira-search.json"), "utf8")) as SearchResponse;
+    const raw = JSON.parse(
+      await readFile(path.resolve(process.cwd(), "tests/fixtures/connectors/jira-search.json"), "utf8"),
+    ) as SearchResponse;
     // Apply the same filters the JQL expresses, so fixture answers are coherent.
-    const issues = mapIssues(raw).filter((i) => (!args.openOnly || i.statusCategory !== "done") && (!args.release || i.fixVersions.includes(args.release)));
+    const issues = mapIssues(raw).filter(
+      (i) => (!args.openOnly || i.statusCategory !== "done") && (!args.release || i.fixVersions.includes(args.release)),
+    );
     return { issues, source: "DEMO Jira fixture (not live)", jql };
   }
-  if (!c.baseUrl || !c.email || !c.apiToken) throw new Error("JIRA_MODE=live requires JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN");
+  if (!c.baseUrl || !c.email || !c.apiToken)
+    throw new Error("JIRA_MODE=live requires JIRA_BASE_URL, JIRA_EMAIL and JIRA_API_TOKEN");
   const issues: JiraIssue[] = [];
   let token: string | undefined;
   do {

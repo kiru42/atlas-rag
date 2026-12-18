@@ -62,7 +62,12 @@ export async function graphTokenProvider(ctx: ConnectorContext): Promise<TokenPr
 export class SharePointConnector implements Connector {
   readonly kind = "sharepoint" as const;
   readonly requiresCredentials = true;
-  readonly capabilities = { incremental: true, deletionDetection: "delta", permissions: "per-item", changeNotifications: true } as const;
+  readonly capabilities = {
+    incremental: true,
+    deletionDetection: "delta",
+    permissions: "per-item",
+    changeNotifications: true,
+  } as const;
 
   constructor(private readonly tokenProviderFactory: (ctx: ConnectorContext) => Promise<TokenProvider> = graphTokenProvider) {}
 
@@ -79,7 +84,11 @@ export class SharePointConnector implements Connector {
 
   async testConnection(ctx: ConnectorContext) {
     try {
-      const d = await httpJson<{ name: string }>(`${GRAPH}/drives/${this.driveId(ctx)}`, { fetch: ctx.fetch, headers: await this.headers(ctx), retries: 0 });
+      const d = await httpJson<{ name: string }>(`${GRAPH}/drives/${this.driveId(ctx)}`, {
+        fetch: ctx.fetch,
+        headers: await this.headers(ctx),
+        retries: 0,
+      });
       return { ok: true as const, details: `drive "${d.name}" reachable` };
     } catch (error) {
       return { ok: false as const, error: (error as Error).message };
@@ -89,13 +98,17 @@ export class SharePointConnector implements Connector {
   async discover(ctx: ConnectorContext) {
     const siteId = ctx.scope.siteId;
     if (typeof siteId !== "string") return [];
-    const r = await httpJson<{ value: { id: string; name: string }[] }>(`${GRAPH}/sites/${siteId}/drives`, { fetch: ctx.fetch, headers: await this.headers(ctx) });
+    const r = await httpJson<{ value: { id: string; name: string }[] }>(`${GRAPH}/sites/${siteId}/drives`, {
+      fetch: ctx.fetch,
+      headers: await this.headers(ctx),
+    });
     return r.value.map((d) => ({ id: d.id, name: d.name, type: "drive" }));
   }
 
   async *listChanges(ctx: ConnectorContext): AsyncIterable<ChangePage> {
     const headers = { ...(await this.headers(ctx)), Prefer: "deltashowsharingchanges" };
-    let url: string | undefined = (ctx.cursor.deltaLink as string | undefined) ?? `${GRAPH}/drives/${this.driveId(ctx)}/root/delta`;
+    let url: string | undefined =
+      (ctx.cursor.deltaLink as string | undefined) ?? `${GRAPH}/drives/${this.driveId(ctx)}/root/delta`;
     while (url) {
       const page: DeltaPage = await httpJson<DeltaPage>(url, { fetch: ctx.fetch, headers, signal: ctx.signal });
       const upserts: SourceItem[] = [];
@@ -126,15 +139,22 @@ export class SharePointConnector implements Connector {
   }
 
   async fetchContent(ctx: ConnectorContext, item: SourceItem): Promise<Uint8Array> {
-    return httpBytes(`${GRAPH}/drives/${this.driveId(ctx)}/items/${item.sourceItemId}/content`, { fetch: ctx.fetch, headers: await this.headers(ctx), signal: ctx.signal });
-  }
-
-  async getPermissions(ctx: ConnectorContext, item: SourceItem): Promise<string[]> {
-    const r = await httpJson<{ value: Permission[] }>(`${GRAPH}/drives/${this.driveId(ctx)}/items/${item.sourceItemId}/permissions`, {
+    return httpBytes(`${GRAPH}/drives/${this.driveId(ctx)}/items/${item.sourceItemId}/content`, {
       fetch: ctx.fetch,
       headers: await this.headers(ctx),
       signal: ctx.signal,
     });
+  }
+
+  async getPermissions(ctx: ConnectorContext, item: SourceItem): Promise<string[]> {
+    const r = await httpJson<{ value: Permission[] }>(
+      `${GRAPH}/drives/${this.driveId(ctx)}/items/${item.sourceItemId}/permissions`,
+      {
+        fetch: ctx.fetch,
+        headers: await this.headers(ctx),
+        signal: ctx.signal,
+      },
+    );
     const principals = new Set<string>();
     for (const p of r.value) {
       if (!p.roles.some((role) => ["read", "write", "owner"].includes(role))) continue;

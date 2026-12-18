@@ -21,11 +21,18 @@ import { startTelemetry } from "@/lib/telemetry/otel";
 import { createRunner } from "./handlers";
 
 async function scheduleDueSyncs(): Promise<void> {
-  const { rows } = await getPool("worker").query<{ id: string; organization_id: string }>("SELECT id, organization_id FROM app_due_data_sources()");
+  const { rows } = await getPool("worker").query<{ id: string; organization_id: string }>(
+    "SELECT id, organization_id FROM app_due_data_sources()",
+  );
   for (const ds of rows) {
     const bucket = new Date().toISOString().slice(0, 16); // one sync per source per minute at most
     const job = await withTenant("worker", workerContext(ds.organization_id), (tx) =>
-      insertJob(tx, { organizationId: ds.organization_id, type: "sync_source", dataSourceId: ds.id, idempotencyKey: `sync:${ds.id}:${bucket}` }),
+      insertJob(tx, {
+        organizationId: ds.organization_id,
+        type: "sync_source",
+        dataSourceId: ds.id,
+        idempotencyKey: `sync:${ds.id}:${bucket}`,
+      }),
     );
     await notifyJobs([job]);
   }
@@ -34,12 +41,16 @@ async function scheduleDueSyncs(): Promise<void> {
 async function republishStaleJobs(): Promise<void> {
   const queue = getQueue();
   if (queue.driver !== "servicebus") return;
-  const { rows } = await getPool("worker").query<{ id: string; organization_id: string; type: never }>("SELECT id, organization_id, type FROM app_stale_queued_jobs(120)");
+  const { rows } = await getPool("worker").query<{ id: string; organization_id: string; type: never }>(
+    "SELECT id, organization_id, type FROM app_stale_queued_jobs(120)",
+  );
   for (const j of rows) await queue.notify({ jobId: j.id, organizationId: j.organization_id, type: j.type });
 }
 
 async function purgeExpired(): Promise<void> {
-  const { rows } = await getPool("worker").query<{ id: string; retention_days: number }>("SELECT id, retention_days FROM app_organizations_with_retention()");
+  const { rows } = await getPool("worker").query<{ id: string; retention_days: number }>(
+    "SELECT id, retention_days FROM app_organizations_with_retention()",
+  );
   for (const org of rows) {
     await withTenant("worker", workerContext(org.id), async ({ client }) => {
       const docs = await client.query<{ id: string; blob_uris: string[] }>(
@@ -47,7 +58,11 @@ async function purgeExpired(): Promise<void> {
          RETURNING d.id, ARRAY(SELECT blob_uri FROM document_versions v WHERE v.document_id = d.id) AS blob_uris`,
       );
       await client.query("DELETE FROM conversations WHERE updated_at < now() - make_interval(days => $1)", [org.retention_days]);
-      for (const d of docs.rows) for (const uri of d.blob_uris) await getBlobStore().delete(uri).catch(() => {});
+      for (const d of docs.rows)
+        for (const uri of d.blob_uris)
+          await getBlobStore()
+            .delete(uri)
+            .catch(() => {});
       if (docs.rowCount) log.info("retention.purged", { organizationId: org.id, documents: docs.rowCount });
     });
   }
@@ -57,7 +72,13 @@ async function main() {
   await startTelemetry("atlas-worker");
   const config = getConfig();
   const ai = getAi();
-  log.info("worker.start", { aiMode: ai.mode, banner: ai.banner, queue: config.QUEUE_DRIVER, concurrency: config.WORKER_CONCURRENCY, embeddingModel: ai.embedder.modelKey });
+  log.info("worker.start", {
+    aiMode: ai.mode,
+    banner: ai.banner,
+    queue: config.QUEUE_DRIVER,
+    concurrency: config.WORKER_CONCURRENCY,
+    embeddingModel: ai.embedder.modelKey,
+  });
 
   const controller = new AbortController();
   const queue = getQueue();

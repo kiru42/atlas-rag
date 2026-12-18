@@ -5,8 +5,14 @@ describe("reciprocal rank fusion", () => {
   it("scores items by sum of 1/(k + rank)", () => {
     const fused = reciprocalRankFusion(
       {
-        vector: [{ id: "a", score: 0.9 }, { id: "b", score: 0.8 }],
-        keyword: [{ id: "b", score: 3.1 }, { id: "c", score: 1.2 }],
+        vector: [
+          { id: "a", score: 0.9 },
+          { id: "b", score: 0.8 },
+        ],
+        keyword: [
+          { id: "b", score: 3.1 },
+          { id: "c", score: 1.2 },
+        ],
       },
       { k: 60 },
     );
@@ -23,8 +29,18 @@ describe("reciprocal rank fusion", () => {
   });
 
   it("ignores raw score scales (only ranks matter)", () => {
-    const small = reciprocalRankFusion({ v: [{ id: "x", score: 0.0001 }, { id: "y", score: 0.00005 }] });
-    const big = reciprocalRankFusion({ v: [{ id: "x", score: 9999 }, { id: "y", score: 1 }] });
+    const small = reciprocalRankFusion({
+      v: [
+        { id: "x", score: 0.0001 },
+        { id: "y", score: 0.00005 },
+      ],
+    });
+    const big = reciprocalRankFusion({
+      v: [
+        { id: "x", score: 9999 },
+        { id: "y", score: 1 },
+      ],
+    });
     expect(small.map((f) => f.rrfScore)).toEqual(big.map((f) => f.rrfScore));
   });
 
@@ -43,13 +59,28 @@ describe("reciprocal rank fusion", () => {
   });
 
   it("deduplicates repeated ids inside one list using the first (best) rank", () => {
-    const fused = reciprocalRankFusion({ v: [{ id: "a", score: 1 }, { id: "a", score: 0.5 }, { id: "b", score: 0.4 }] });
+    const fused = reciprocalRankFusion({
+      v: [
+        { id: "a", score: 1 },
+        { id: "a", score: 0.5 },
+        { id: "b", score: 0.4 },
+      ],
+    });
     expect(fused.find((f) => f.id === "a")!.rrfScore).toBeCloseTo(1 / 61, 10);
     expect(fused.find((f) => f.id === "b")!.ranks.v).toBe(2);
   });
 
   it("applies the limit after fusion", () => {
-    const fused = reciprocalRankFusion({ v: [{ id: "a", score: 1 }, { id: "b", score: 1 }, { id: "c", score: 1 }] }, { limit: 2 });
+    const fused = reciprocalRankFusion(
+      {
+        v: [
+          { id: "a", score: 1 },
+          { id: "b", score: 1 },
+          { id: "c", score: 1 },
+        ],
+      },
+      { limit: 2 },
+    );
     expect(fused).toHaveLength(2);
   });
 

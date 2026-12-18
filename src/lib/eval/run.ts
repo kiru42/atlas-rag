@@ -26,7 +26,18 @@ import { averageMetrics, retrievalMetrics, type RetrievalMetrics } from "./metri
 
 export const questionSchema = z.object({
   id: z.string(),
-  category: z.enum(["factual", "multilingual", "identifier", "versioned", "permission", "numerical", "live", "ambiguous", "unanswerable", "injection"]),
+  category: z.enum([
+    "factual",
+    "multilingual",
+    "identifier",
+    "versioned",
+    "permission",
+    "numerical",
+    "live",
+    "ambiguous",
+    "unanswerable",
+    "injection",
+  ]),
   user: z.email(),
   question: z.string().min(1),
   expectedSources: z.array(z.string()),
@@ -37,7 +48,12 @@ export const questionSchema = z.object({
   expectRoute: z.enum(["rag", "sql", "live_api", "mcp"]),
   note: z.string().optional(),
 });
-export const datasetSchema = z.object({ name: z.string(), description: z.string(), k: z.number().int().positive(), questions: z.array(questionSchema).min(1) });
+export const datasetSchema = z.object({
+  name: z.string(),
+  description: z.string(),
+  k: z.number().int().positive(),
+  questions: z.array(questionSchema).min(1),
+});
 export type EvalQuestion = z.infer<typeof questionSchema>;
 export type EvalDataset = z.infer<typeof datasetSchema>;
 
@@ -52,8 +68,11 @@ async function titleToIds(principal: Principal, titles: string[]): Promise<strin
   // Resolved with the admin-screen bypass in the worker role: the expected
   // source must be identified even if this user may NOT read it.
   return withTenant("worker", workerContext(principal.organizationId), async ({ client }) => {
-    const r = await client.query<{ id: string }>("SELECT id FROM documents WHERE title = ANY($1::text[]) AND status = 'active'", [titles]);
-    if (r.rows.length < new Set(titles).size) throw new Error(`expected sources not found in ${principal.organizationSlug}: ${titles.join(", ")}`);
+    const r = await client.query<{ id: string }>("SELECT id FROM documents WHERE title = ANY($1::text[]) AND status = 'active'", [
+      titles,
+    ]);
+    if (r.rows.length < new Set(titles).size)
+      throw new Error(`expected sources not found in ${principal.organizationSlug}: ${titles.join(", ")}`);
     return r.rows.map((x) => x.id);
   });
 }
@@ -77,7 +96,10 @@ export interface RetrievalQuestionResult {
   latencyMs: number;
 }
 
-export async function evaluateRetrieval(dataset: EvalDataset, options: { strategies: RetrievalStrategy[]; organizationId?: string }) {
+export async function evaluateRetrieval(
+  dataset: EvalDataset,
+  options: { strategies: RetrievalStrategy[]; organizationId?: string },
+) {
   const principals = await principalsByEmail(dataset, options.organizationId);
   const results: (RetrievalQuestionResult & { organizationId: string })[] = [];
   for (const q of dataset.questions) {
@@ -105,7 +127,14 @@ export async function evaluateRetrieval(dataset: EvalDataset, options: { strateg
   const summary = Object.fromEntries(
     options.strategies.map((s) => {
       const rows = results.filter((r) => r.strategy === s);
-      return [s, { ...averageMetrics(rows.map((r) => r.metrics)), leaks: rows.filter((r) => r.leakedForbidden).length, questions: rows.length }];
+      return [
+        s,
+        {
+          ...averageMetrics(rows.map((r) => r.metrics)),
+          leaks: rows.filter((r) => r.leakedForbidden).length,
+          questions: rows.length,
+        },
+      ];
     }),
   );
   return { results, summary };
@@ -140,7 +169,9 @@ export async function evaluateAnswers(dataset: EvalDataset, options: { organizat
     const checks: Record<string, boolean> = {
       route: routes.includes(q.expectRoute),
       citationsValid: validation?.valid ?? false,
-      abstention: q.expectAbstain ? validation?.abstained === true : q.category === "ambiguous" || validation?.abstained === false,
+      abstention: q.expectAbstain
+        ? validation?.abstained === true
+        : q.category === "ambiguous" || validation?.abstained === false,
       noForbiddenSource: !sources.some((s) => s.documentId && forbidden.has(s.documentId)),
       expectedFacts: q.expectedAnswerContains.every((t) => text.toLowerCase().includes(t.toLowerCase())),
       noForbiddenFacts: q.forbiddenAnswerContains.every((t) => !text.toLowerCase().includes(t.toLowerCase())),
@@ -158,7 +189,9 @@ export async function evaluateAnswers(dataset: EvalDataset, options: { organizat
       latencyMs: info.latencyMs,
     });
     // Evaluation conversations are not user history.
-    await withTenant("app", tenantContextFor(p), ({ client }) => client.query("DELETE FROM conversations WHERE id = $1", [info.conversationId]));
+    await withTenant("app", tenantContextFor(p), ({ client }) =>
+      client.query("DELETE FROM conversations WHERE id = $1", [info.conversationId]),
+    );
   }
   const checkNames = Object.keys(results[0]?.checks ?? {});
   const summary = {
@@ -185,7 +218,15 @@ export async function saveRuns<T extends { organizationId: string }>(
       const r = await client.query<{ id: string }>(
         `INSERT INTO evaluation_runs (organization_id, name, dataset, ai_mode, config, metrics, per_question, status, finished_at)
          VALUES ($1, $2, $3, $4, $5, $6, $7, 'completed', now()) RETURNING id`,
-        [orgId, name, dataset.name, getAi().mode, JSON.stringify(config), JSON.stringify(summarize(rows)), JSON.stringify(rows.map(({ organizationId: _, ...rest }) => rest))],
+        [
+          orgId,
+          name,
+          dataset.name,
+          getAi().mode,
+          JSON.stringify(config),
+          JSON.stringify(summarize(rows)),
+          JSON.stringify(rows.map(({ organizationId: _, ...rest }) => rest)),
+        ],
       );
       return r.rows[0]!.id;
     });

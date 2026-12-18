@@ -13,7 +13,10 @@ import { documentIdByTitle, ownerQuery, principal } from "./helpers";
 afterAll(async () => {
   // restore the seed ACL possibly modified by the revocation test
   const id = await documentIdByTitle("Engineering Salary Bands 2026");
-  await ownerQuery("INSERT INTO document_permissions (organization_id, document_id, principal) SELECT organization_id, id, 'group:hr' FROM documents WHERE id = $1 ON CONFLICT DO NOTHING", [id]);
+  await ownerQuery(
+    "INSERT INTO document_permissions (organization_id, document_id, principal) SELECT organization_id, id, 'group:hr' FROM documents WHERE id = $1 ON CONFLICT DO NOTHING",
+    [id],
+  );
 });
 
 describe("cross-tenant isolation (RLS)", () => {
@@ -60,7 +63,9 @@ describe("cross-tenant isolation (RLS)", () => {
 describe("document-level permissions (security trimming)", () => {
   it("hides HR-only content from a user outside the hr group, including raw SQL", async () => {
     const david = await principal("david@contoso.example");
-    const rows = await withTenant("app", tenantContextFor(david), ({ client }) => client.query("SELECT d.title FROM documents d"));
+    const rows = await withTenant("app", tenantContextFor(david), ({ client }) =>
+      client.query("SELECT d.title FROM documents d"),
+    );
     const titles = rows.rows.map((r) => r.title);
     expect(titles).not.toContain("Engineering Salary Bands 2026");
     expect(titles).not.toContain("Production Deployment Runbook"); // engineering-only
@@ -77,7 +82,9 @@ describe("document-level permissions (security trimming)", () => {
     const alice = await principal("alice@contoso.example"); // admin, engineering
     const r = await retrieve(alice, "engineering salary bands staff engineer", { topK: 10 });
     expect(r.chunks.some((c) => c.title === "Engineering Salary Bands 2026")).toBe(false);
-    const adminView = await withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) => client.query("SELECT title FROM documents"));
+    const adminView = await withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) =>
+      client.query("SELECT title FROM documents"),
+    );
     expect(adminView.rows.map((x) => x.title)).toContain("Engineering Salary Bands 2026");
   });
 
@@ -108,24 +115,34 @@ describe("least privilege for runtime roles", () => {
   it("the web role cannot write the index", async () => {
     const alice = await principal("alice@contoso.example");
     await expect(
-      withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) => client.query("DELETE FROM document_chunks")),
+      withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) =>
+        client.query("DELETE FROM document_chunks"),
+      ),
     ).rejects.toThrow(/permission denied/);
   });
 
   it("audit logs are append-only for runtime roles", async () => {
     const alice = await principal("alice@contoso.example");
     await expect(
-      withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) => client.query("UPDATE audit_logs SET action = 'tampered'")),
+      withTenant("app", tenantContextFor(alice, { adminScreen: true }), ({ client }) =>
+        client.query("UPDATE audit_logs SET action = 'tampered'"),
+      ),
     ).rejects.toThrow(/permission denied/);
   });
 
   it("the web role can read analytics only through governed views", async () => {
     const chloe = await principal("chloe@contoso.example");
-    await expect(withTenant("app", tenantContextFor(chloe), ({ client }) => client.query("SELECT * FROM analytics.financials"))).rejects.toThrow(/permission denied/);
-    const v = await withTenant("app", tenantContextFor(chloe), ({ client }) => client.query("SELECT count(*)::int AS n FROM analytics.v_sales_by_region_quarter"));
+    await expect(
+      withTenant("app", tenantContextFor(chloe), ({ client }) => client.query("SELECT * FROM analytics.financials")),
+    ).rejects.toThrow(/permission denied/);
+    const v = await withTenant("app", tenantContextFor(chloe), ({ client }) =>
+      client.query("SELECT count(*)::int AS n FROM analytics.v_sales_by_region_quarter"),
+    );
     expect(v.rows[0].n).toBeGreaterThan(0);
     const erin = await principal("erin@fabrikam.example");
-    const other = await withTenant("app", tenantContextFor(erin), ({ client }) => client.query("SELECT count(*)::int AS n FROM analytics.v_sales_by_region_quarter"));
+    const other = await withTenant("app", tenantContextFor(erin), ({ client }) =>
+      client.query("SELECT count(*)::int AS n FROM analytics.v_sales_by_region_quarter"),
+    );
     expect(other.rows[0].n).toBe(0); // governed views filter on the tenant too
   });
 });

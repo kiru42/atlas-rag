@@ -18,13 +18,18 @@ export async function POST(request: Request) {
     .split(",")
     .map((p) => p.trim())
     .filter((p) => PRINCIPAL.test(p));
-  if (principals.length === 0) return Response.json({ error: "at least one valid principal (org:all or group:<name>) is required" }, { status: 400 });
+  if (principals.length === 0)
+    return Response.json({ error: "at least one valid principal (org:all or group:<name>) is required" }, { status: 400 });
 
   const results = [];
   for (const entry of form.getAll("files")) {
     if (!(entry instanceof File)) continue;
     try {
-      const r = await registerUpload(principal, { filename: entry.name, bytes: new Uint8Array(await entry.arrayBuffer()), principals });
+      const r = await registerUpload(principal, {
+        filename: entry.name,
+        bytes: new Uint8Array(await entry.arrayBuffer()),
+        principals,
+      });
       results.push({ filename: entry.name, ok: true, documentId: r.documentId, jobId: r.jobId, duplicate: !r.created });
     } catch (error) {
       if (!(error instanceof UploadValidationError)) throw error;

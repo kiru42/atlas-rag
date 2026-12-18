@@ -51,11 +51,20 @@ function base(ctx: ConnectorContext): string {
 export class ConfluenceConnector implements Connector {
   readonly kind = "confluence" as const;
   readonly requiresCredentials = true;
-  readonly capabilities = { incremental: true, deletionDetection: "full-listing", permissions: "per-item", changeNotifications: true } as const;
+  readonly capabilities = {
+    incremental: true,
+    deletionDetection: "full-listing",
+    permissions: "per-item",
+    changeNotifications: true,
+  } as const;
 
   async testConnection(ctx: ConnectorContext) {
     try {
-      const r = await httpJson<V2List<{ key: string }>>(`${base(ctx)}/wiki/api/v2/spaces?limit=1`, { fetch: ctx.fetch, headers: await auth(ctx), retries: 0 });
+      const r = await httpJson<V2List<{ key: string }>>(`${base(ctx)}/wiki/api/v2/spaces?limit=1`, {
+        fetch: ctx.fetch,
+        headers: await auth(ctx),
+        retries: 0,
+      });
       return { ok: true as const, details: `reachable, ${r.results.length > 0 ? "spaces visible" : "no space visible"}` };
     } catch (error) {
       return { ok: false as const, error: (error as Error).message };
@@ -63,7 +72,10 @@ export class ConfluenceConnector implements Connector {
   }
 
   async discover(ctx: ConnectorContext) {
-    const r = await httpJson<V2List<{ id: string; key: string; name: string }>>(`${base(ctx)}/wiki/api/v2/spaces?limit=250`, { fetch: ctx.fetch, headers: await auth(ctx) });
+    const r = await httpJson<V2List<{ id: string; key: string; name: string }>>(`${base(ctx)}/wiki/api/v2/spaces?limit=250`, {
+      fetch: ctx.fetch,
+      headers: await auth(ctx),
+    });
     return r.results.map((s) => ({ id: s.key, name: s.name, type: "space" }));
   }
 
@@ -75,12 +87,20 @@ export class ConfluenceConnector implements Connector {
     const upserts: SourceItem[] = [];
 
     for (const key of spaceKeys) {
-      const spaces = await httpJson<V2List<{ id: string }>>(`${base(ctx)}/wiki/api/v2/spaces?keys=${encodeURIComponent(key)}`, { fetch: ctx.fetch, headers, signal: ctx.signal });
+      const spaces = await httpJson<V2List<{ id: string }>>(`${base(ctx)}/wiki/api/v2/spaces?keys=${encodeURIComponent(key)}`, {
+        fetch: ctx.fetch,
+        headers,
+        signal: ctx.signal,
+      });
       const spaceId = spaces.results[0]?.id;
       if (!spaceId) continue;
       let next: string | undefined = `/wiki/api/v2/spaces/${spaceId}/pages?limit=50&status=current`;
       while (next) {
-        const page: V2List<V2Page> = await httpJson<V2List<V2Page>>(`${base(ctx)}${next}`, { fetch: ctx.fetch, headers, signal: ctx.signal });
+        const page: V2List<V2Page> = await httpJson<V2List<V2Page>>(`${base(ctx)}${next}`, {
+          fetch: ctx.fetch,
+          headers,
+          signal: ctx.signal,
+        });
         for (const p of page.results) {
           seen[p.id] = p.version.number;
           if (previous[p.id] === p.version.number) continue;
@@ -107,15 +127,20 @@ export class ConfluenceConnector implements Connector {
       { fetch: ctx.fetch, headers: await auth(ctx), signal: ctx.signal },
     );
     // Storage format is XHTML: wrap it so the HTML extractor keeps the title.
-    return new TextEncoder().encode(`<html><head><title>${page.title}</title></head><body><h1>${page.title}</h1>${page.body.storage.value}</body></html>`);
+    return new TextEncoder().encode(
+      `<html><head><title>${page.title}</title></head><body><h1>${page.title}</h1>${page.body.storage.value}</body></html>`,
+    );
   }
 
   async getPermissions(ctx: ConnectorContext, item: SourceItem): Promise<string[]> {
-    const r = await httpJson<Restrictions>(`${base(ctx)}/wiki/rest/api/content/${item.sourceItemId}/restriction/byOperation/read`, {
-      fetch: ctx.fetch,
-      headers: await auth(ctx),
-      signal: ctx.signal,
-    });
+    const r = await httpJson<Restrictions>(
+      `${base(ctx)}/wiki/rest/api/content/${item.sourceItemId}/restriction/byOperation/read`,
+      {
+        fetch: ctx.fetch,
+        headers: await auth(ctx),
+        signal: ctx.signal,
+      },
+    );
     const groups = r.restrictions.group?.results ?? [];
     const users = r.restrictions.user?.results ?? [];
     if (groups.length === 0 && users.length === 0) return ctx.defaultPrincipals; // inherits space access

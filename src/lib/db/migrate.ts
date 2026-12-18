@@ -22,7 +22,10 @@ export interface MigrationResult {
   skipped: string[];
 }
 
-export async function runMigrations(connectionString: string, dir = path.resolve(process.cwd(), "db/migrations")): Promise<MigrationResult> {
+export async function runMigrations(
+  connectionString: string,
+  dir = path.resolve(process.cwd(), "db/migrations"),
+): Promise<MigrationResult> {
   const client = new pg.Client({ connectionString });
   await client.connect();
   const result: MigrationResult = { applied: [], skipped: [] };
@@ -31,7 +34,9 @@ export async function runMigrations(connectionString: string, dir = path.resolve
     await client.query(`CREATE TABLE IF NOT EXISTS schema_migrations (
       filename text PRIMARY KEY, sha256 text NOT NULL, applied_at timestamptz NOT NULL DEFAULT now())`);
     const applied = new Map(
-      (await client.query<{ filename: string; sha256: string }>("SELECT filename, sha256 FROM schema_migrations")).rows.map((r) => [r.filename, r.sha256]),
+      (await client.query<{ filename: string; sha256: string }>("SELECT filename, sha256 FROM schema_migrations")).rows.map(
+        (r) => [r.filename, r.sha256],
+      ),
     );
     const files = (await readdir(dir)).filter((f) => /^\d{4}_.+\.sql$/.test(f)).sort();
     for (const file of files) {
@@ -39,7 +44,8 @@ export async function runMigrations(connectionString: string, dir = path.resolve
       const sha = createHash("sha256").update(sql).digest("hex");
       const previous = applied.get(file);
       if (previous) {
-        if (previous !== sha) throw new Error(`Migration ${file} was modified after being applied. Create a new migration instead.`);
+        if (previous !== sha)
+          throw new Error(`Migration ${file} was modified after being applied. Create a new migration instead.`);
         result.skipped.push(file);
         continue;
       }

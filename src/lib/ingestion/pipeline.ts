@@ -69,7 +69,9 @@ async function loadCurrent(tx: Tx, documentId: string) {
 
 /** Replaces connector/default ACL entries; manual entries are preserved. */
 export async function replacePermissions(tx: Tx, orgId: string, documentId: string, principals: string[]): Promise<void> {
-  await tx.client.query("DELETE FROM document_permissions WHERE document_id = $1 AND origin IN ('connector', 'default')", [documentId]);
+  await tx.client.query("DELETE FROM document_permissions WHERE document_id = $1 AND origin IN ('connector', 'default')", [
+    documentId,
+  ]);
   if (principals.length === 0) return;
   await tx.client.query(
     `INSERT INTO document_permissions (organization_id, document_id, principal, origin)
@@ -134,7 +136,14 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
     if (current.current && current.current.raw_sha256 === payload.rawSha256) {
       await refreshUnchanged(orgId, documentId, payload);
       span.setAttribute("atlas.ingest.outcome", "unchanged_bytes");
-      return { outcome: "unchanged", versionId: current.current.id, chunks: 0, embedded: 0, reusedEmbeddings: 0, embeddingTokens: 0 };
+      return {
+        outcome: "unchanged",
+        versionId: current.current.id,
+        chunks: 0,
+        embedded: 0,
+        reusedEmbeddings: 0,
+        embeddingTokens: 0,
+      };
     }
 
     // 2. Extract + normalize.
@@ -147,7 +156,14 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
     if (current.current && current.current.content_sha256 === contentSha) {
       await refreshUnchanged(orgId, documentId, payload);
       span.setAttribute("atlas.ingest.outcome", "unchanged_text");
-      return { outcome: "unchanged", versionId: current.current.id, chunks: 0, embedded: 0, reusedEmbeddings: 0, embeddingTokens: 0 };
+      return {
+        outcome: "unchanged",
+        versionId: current.current.id,
+        chunks: 0,
+        embedded: 0,
+        reusedEmbeddings: 0,
+        embeddingTokens: 0,
+      };
     }
     const fm = extracted.metadata;
     const language = payload.language ?? (fm.lang === "fr" || fm.lang === "en" ? fm.lang : detectLanguage(extracted.text));
@@ -164,8 +180,19 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
         `INSERT INTO document_versions (organization_id, document_id, version_number, raw_sha256, content_sha256, source_version,
                                         blob_uri, extracted_text, page_count, chunking_strategy, chunking_config, status)
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, 'processing') RETURNING id`,
-        [orgId, documentId, current.next_version, payload.rawSha256, contentSha, payload.sourceVersion ?? null, payload.blobUri,
-         extracted.text, extracted.pages?.length ?? null, options.strategy, JSON.stringify(options)],
+        [
+          orgId,
+          documentId,
+          current.next_version,
+          payload.rawSha256,
+          contentSha,
+          payload.sourceVersion ?? null,
+          payload.blobUri,
+          extracted.text,
+          extracted.pages?.length ?? null,
+          options.strategy,
+          JSON.stringify(options),
+        ],
       );
       const id = v.rows[0]!.id;
       return { versionId: id, chunkIds: await insertChunks(tx, orgId, documentId, id, chunks, language) };
@@ -184,7 +211,9 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
       if (suspicious > 0) log.warn("ingest.suspicious_instructions", { documentId, chunks: suspicious });
       await setJobStage(job, "embedding", { chunks: chunks.length, suspiciousChunks: suspicious });
       const embeddable = chunks.map((c, i) => ({ c, id: chunkIds[i]! })).filter(({ c }) => c.kind !== "parent");
-      const inputs = embeddable.map(({ c }) => buildEmbeddingInput({ documentTitle: title, headingPath: c.headingPath, content: c.content }));
+      const inputs = embeddable.map(({ c }) =>
+        buildEmbeddingInput({ documentTitle: title, headingPath: c.headingPath, content: c.content }),
+      );
       const inputHashes = inputs.map((t) => sha256(t));
       const models = await withTenant("worker", ctx, ({ client }) => writeModels(client));
       if (models.length === 0) throw new PermanentError(`no embedding model registered for AI mode ${ai.mode}`);
@@ -202,8 +231,14 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
           return new Map(r.rows.map((row) => [row.input_sha256, row.embedding]));
         });
         const missing = inputs.map((t, i) => ({ t, i })).filter(({ i }) => !reused.has(inputHashes[i]!));
-        const fresh = await withSpan("atlas.embed_chunks", { "atlas.embedding.model": model.key, "atlas.embedding.count": missing.length }, () =>
-          embedInBatches(embedderForModel(model.key), missing.map((m) => m.t)),
+        const fresh = await withSpan(
+          "atlas.embed_chunks",
+          { "atlas.embedding.model": model.key, "atlas.embedding.count": missing.length },
+          () =>
+            embedInBatches(
+              embedderForModel(model.key),
+              missing.map((m) => m.t),
+            ),
         );
         const vectors = new Map<number, string>();
         missing.forEach((m, k) => vectors.set(m.i, toVectorLiteral(fresh.vectors[k]!)));
@@ -229,39 +264,74 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
         // Lock the document row: two versions of one document cannot be
         // published concurrently.
         await tx.client.query("SELECT 1 FROM documents WHERE id = $1 FOR UPDATE", [documentId]);
-        await tx.client.query(
-          `UPDATE document_versions SET status = 'superseded' WHERE document_id = $1 AND status = 'ready'`,
-          [documentId],
-        );
+        await tx.client.query(`UPDATE document_versions SET status = 'superseded' WHERE document_id = $1 AND status = 'ready'`, [
+          documentId,
+        ]);
         await tx.client.query(`UPDATE document_versions SET status = 'ready', indexed_at = now() WHERE id = $1`, [versionId]);
         await tx.client.query(
           `UPDATE documents SET current_version_id = $2, status = 'active', title = $3, language = $4,
                   source_url = coalesce($5, source_url), metadata = metadata || $6::jsonb, deleted_at = NULL, purge_after = NULL
            WHERE id = $1`,
-          [documentId, versionId, title, language, payload.sourceUrl ?? null, JSON.stringify({ ...fm, ...(payload.metadata ?? {}) })],
+          [
+            documentId,
+            versionId,
+            title,
+            language,
+            payload.sourceUrl ?? null,
+            JSON.stringify({ ...fm, ...(payload.metadata ?? {}) }),
+          ],
         );
         // Superseded chunks (and their vectors, by cascade) are no longer needed:
         // version rows and extracted text remain for history.
-        await tx.client.query(
-          `DELETE FROM document_chunks WHERE document_id = $1 AND document_version_id <> $2`,
-          [documentId, versionId],
-        );
+        await tx.client.query(`DELETE FROM document_chunks WHERE document_id = $1 AND document_version_id <> $2`, [
+          documentId,
+          versionId,
+        ]);
         if (payload.principals) await replacePermissions(tx, orgId, documentId, payload.principals);
         await tx.client.query(
           `INSERT INTO audit_logs (organization_id, actor_type, action, target_type, target_id, details)
            VALUES ($1, 'worker', 'document.indexed', 'document', $2, $3)`,
-          [orgId, documentId, JSON.stringify({ versionId, chunks: chunks.length, embedded: embeddedCount, models: perModel.map((m) => m.modelKey) })],
+          [
+            orgId,
+            documentId,
+            JSON.stringify({
+              versionId,
+              chunks: chunks.length,
+              embedded: embeddedCount,
+              models: perModel.map((m) => m.modelKey),
+            }),
+          ],
         );
       });
 
-      const result: IngestResult = { outcome: "indexed", versionId, chunks: chunks.length, embedded: embeddedCount, reusedEmbeddings: reusedCount, embeddingTokens };
-      span.setAttributes({ "atlas.ingest.outcome": "indexed", "atlas.ingest.chunks": result.chunks, "atlas.ingest.embedded": result.embedded });
-      log.info("ingest.indexed", { documentId, versionId, chunks: result.chunks, embedded: result.embedded, reused: result.reusedEmbeddings });
+      const result: IngestResult = {
+        outcome: "indexed",
+        versionId,
+        chunks: chunks.length,
+        embedded: embeddedCount,
+        reusedEmbeddings: reusedCount,
+        embeddingTokens,
+      };
+      span.setAttributes({
+        "atlas.ingest.outcome": "indexed",
+        "atlas.ingest.chunks": result.chunks,
+        "atlas.ingest.embedded": result.embedded,
+      });
+      log.info("ingest.indexed", {
+        documentId,
+        versionId,
+        chunks: result.chunks,
+        embedded: result.embedded,
+        reused: result.reusedEmbeddings,
+      });
       return result;
     } catch (error) {
       // The version never became current; mark it failed and drop its chunks.
       await withTenant("worker", ctx, async ({ client }) => {
-        await client.query("UPDATE document_versions SET status = 'failed', error = $2 WHERE id = $1 AND status = 'processing'", [versionId, String((error as Error).message).slice(0, 1000)]);
+        await client.query("UPDATE document_versions SET status = 'failed', error = $2 WHERE id = $1 AND status = 'processing'", [
+          versionId,
+          String((error as Error).message).slice(0, 1000),
+        ]);
         await client.query("DELETE FROM document_chunks WHERE document_version_id = $1", [versionId]);
       }).catch(() => {});
       throw error;
@@ -286,7 +356,12 @@ async function refreshUnchanged(orgId: string, documentId: string, payload: Inge
  * vectors are deleted), the document row is kept as a tombstone until the
  * retention purge so that sync cursors and audit trails stay consistent.
  */
-export async function deleteDocument(orgId: string, documentId: string, reason: string, retentionDays: number | null = 30): Promise<void> {
+export async function deleteDocument(
+  orgId: string,
+  documentId: string,
+  reason: string,
+  retentionDays: number | null = 30,
+): Promise<void> {
   await withTenant("worker", workerContext(orgId), async ({ client }) => {
     await client.query("DELETE FROM document_chunks WHERE document_id = $1", [documentId]);
     await client.query(
@@ -295,7 +370,9 @@ export async function deleteDocument(orgId: string, documentId: string, reason: 
        WHERE id = $1`,
       [documentId, retentionDays],
     );
-    await client.query("UPDATE document_versions SET status = 'superseded' WHERE document_id = $1 AND status = 'ready'", [documentId]);
+    await client.query("UPDATE document_versions SET status = 'superseded' WHERE document_id = $1 AND status = 'ready'", [
+      documentId,
+    ]);
     await client.query(
       `INSERT INTO audit_logs (organization_id, actor_type, action, target_type, target_id, details)
        VALUES ($1, 'worker', 'document.deleted', 'document', $2, $3)`,
@@ -305,31 +382,50 @@ export async function deleteDocument(orgId: string, documentId: string, reason: 
 }
 
 /** Re-embeds the live version of a document with another model (migration). */
-export async function reembedDocument(job: JobRow, embedderFor: (key: string) => import("@/lib/ai/types").EmbeddingProvider): Promise<number> {
+export async function reembedDocument(
+  job: JobRow,
+  embedderFor: (key: string) => import("@/lib/ai/types").EmbeddingProvider,
+): Promise<number> {
   const modelKey = z.object({ modelKey: z.string() }).parse(job.payload).modelKey;
   const ctx = workerContext(job.organization_id);
   const provider = embedderFor(modelKey);
-  const rows = await withTenant("worker", ctx, async ({ client }) =>
-    (
-      await client.query<{ id: string; content: string; heading_path: string; title: string }>(
-        `SELECT c.id, c.content, c.heading_path, d.title FROM document_chunks c
+  const rows = await withTenant(
+    "worker",
+    ctx,
+    async ({ client }) =>
+      (
+        await client.query<{ id: string; content: string; heading_path: string; title: string }>(
+          `SELECT c.id, c.content, c.heading_path, d.title FROM document_chunks c
          JOIN documents d ON d.id = c.document_id AND d.current_version_id = c.document_version_id
          WHERE c.document_id = $1 AND c.kind <> 'parent'
            AND NOT EXISTS (SELECT 1 FROM embeddings e WHERE e.chunk_id = c.id AND e.model_key = $2)`,
-        [job.document_id, modelKey],
-      )
-    ).rows,
+          [job.document_id, modelKey],
+        )
+      ).rows,
   );
   if (rows.length === 0) return 0;
   await setJobStage(job, "embedding", { chunks: rows.length, modelKey });
-  const inputs = rows.map((r) => buildEmbeddingInput({ documentTitle: r.title, headingPath: r.heading_path ? r.heading_path.split(" > ") : [], content: r.content }));
+  const inputs = rows.map((r) =>
+    buildEmbeddingInput({
+      documentTitle: r.title,
+      headingPath: r.heading_path ? r.heading_path.split(" > ") : [],
+      content: r.content,
+    }),
+  );
   const { vectors } = await embedInBatches(provider, inputs);
   await withTenant("worker", ctx, ({ client }) =>
     client.query(
       `INSERT INTO embeddings (chunk_id, model_key, organization_id, document_id, embedding, input_sha256)
        SELECT e.chunk_id, $1, $2, $3, e.v::vector, e.h FROM unnest($4::uuid[], $5::text[], $6::text[]) AS e(chunk_id, v, h)
        ON CONFLICT (chunk_id, model_key) DO NOTHING`,
-      [modelKey, job.organization_id, job.document_id, rows.map((r) => r.id), vectors.map(toVectorLiteral), inputs.map((t) => sha256(t))],
+      [
+        modelKey,
+        job.organization_id,
+        job.document_id,
+        rows.map((r) => r.id),
+        vectors.map(toVectorLiteral),
+        inputs.map((t) => sha256(t)),
+      ],
     ),
   );
   return rows.length;

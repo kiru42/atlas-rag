@@ -29,7 +29,11 @@ function tableToMarkdown($: cheerio.CheerioAPI, table: Element): string {
   const width = Math.max(...rows.map((r) => r.length));
   const pad = (r: string[]) => [...r, ...Array(width - r.length).fill("")];
   const [head, ...body] = rows.map(pad);
-  return [`| ${head!.join(" | ")} |`, `| ${head!.map(() => "---").join(" | ")} |`, ...body.map((r) => `| ${r.join(" | ")} |`)].join("\n");
+  return [
+    `| ${head!.join(" | ")} |`,
+    `| ${head!.map(() => "---").join(" | ")} |`,
+    ...body.map((r) => `| ${r.join(" | ")} |`),
+  ].join("\n");
 }
 
 function walk($: cheerio.CheerioAPI, nodes: AnyNode[], out: string[], listDepth = 0): void {
@@ -79,7 +83,11 @@ export function htmlToMarkdown(html: string): HtmlExtraction {
   const $ = cheerio.load(html);
   const title = $("title").first().text().trim() || $("h1").first().text().trim() || null;
   $(BLOCK_DROP).remove();
-  const rootNodes = $("main").length ? $("main").contents().toArray() : $("body").length ? $("body").contents().toArray() : $.root().contents().toArray();
+  const rootNodes = $("main").length
+    ? $("main").contents().toArray()
+    : $("body").length
+      ? $("body").contents().toArray()
+      : $.root().contents().toArray();
   const out: string[] = [];
   walk($, rootNodes, out);
   const text = out

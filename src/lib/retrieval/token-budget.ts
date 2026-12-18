@@ -20,7 +20,8 @@ export interface BudgetInput {
 }
 
 export function computeContextBudget(b: BudgetInput): number {
-  const available = b.contextWindow - b.maxOutputTokens - b.systemTokens - b.historyTokens - b.questionTokens - b.safetyMarginTokens;
+  const available =
+    b.contextWindow - b.maxOutputTokens - b.systemTokens - b.historyTokens - b.questionTokens - b.safetyMarginTokens;
   return Math.max(0, Math.min(available, b.maxContextTokens));
 }
 

@@ -100,6 +100,7 @@ export async function retrieve(
               modelKey: embedder.modelKey,
               dimensions: embedder.dimensions,
               k: o.candidatesPerList,
+              organizationId: principal.organizationId,
               principals: principal.principals,
               filters: o.filters,
             }),
@@ -110,7 +111,13 @@ export async function retrieve(
         if (o.strategy !== "vector") {
           const t = performance.now();
           keyword = await withSpan("atlas.keyword_search", {}, () =>
-            keywordSearch(tx, { query, k: o.candidatesPerList, principals: principal.principals, filters: o.filters }),
+            keywordSearch(tx, {
+              query,
+              k: o.candidatesPerList,
+              organizationId: principal.organizationId,
+              principals: principal.principals,
+              filters: o.filters,
+            }),
           );
           timings.keywordMs = Math.round(performance.now() - t);
         }

@@ -104,7 +104,14 @@ describe("pgvector operators", () => {
         },
       },
     } as unknown as Parameters<typeof vectorSearch>[0];
-    await vectorSearch(fakeTx, { embedding: [1, 0], modelKey: "m", dimensions: 2, k: 5, principals: ["org:x"] });
+    await vectorSearch(fakeTx, {
+      embedding: [1, 0],
+      modelKey: "m",
+      dimensions: 2,
+      k: 5,
+      organizationId: "00000000-0000-4000-8000-000000000000",
+      principals: ["org:x"],
+    });
     expect(seen).toContain("SET LOCAL hnsw.iterative_scan = relaxed_order");
   });
 

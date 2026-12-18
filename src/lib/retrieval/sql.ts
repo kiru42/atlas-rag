@@ -2,9 +2,11 @@
  * Retrieval SQL — native PostgreSQL, executed inside a tenant transaction.
  *
  * Authorization happens HERE, before any text can reach a model:
- *   1. tenant isolation      RLS (organization_id = app.current_org_id)
+ *   1. tenant isolation      explicit organization_id predicate (+ RLS backstop)
  *   2. document ACL          explicit EXISTS on document_permissions (+ RLS backstop)
  *   3. version visibility    only documents.current_version_id chunks
+ * Principal names are not unique across tenants (group:engineering exists in
+ * several organizations), so the ACL EXISTS alone is not a tenant boundary.
  * Filtering after generation would be too late: the model would already have
  * read the unauthorized text.
  */
@@ -44,9 +46,16 @@ const SELECT_CHUNK = `
   d.metadata->>'effective_date' AS "effectiveDate"`;
 
 /** WHERE fragment shared by every retrieval query. Parameters start at $start. */
-function visibility(principals: string[], filters: SearchFilters, start: number): { sql: string; params: unknown[] } {
-  const params: unknown[] = [principals];
+function visibility(
+  organizationId: string,
+  principals: string[],
+  filters: SearchFilters,
+  start: number,
+): { sql: string; params: unknown[] } {
+  const params: unknown[] = [principals, organizationId];
   const clauses = [
+    `d.organization_id = $${start + 1}::uuid`,
+    `c.organization_id = $${start + 1}::uuid`,
     "d.current_version_id = c.document_version_id",
     "d.status = 'active'",
     "c.kind <> 'parent'",
@@ -86,6 +95,8 @@ export interface VectorSearchParams {
   modelKey: string;
   dimensions: number;
   k: number;
+  /** Tenant of the caller: filtered explicitly, not only by RLS. */
+  organizationId: string;
   principals: string[];
   filters?: SearchFilters;
   /** HNSW candidate list size; higher = better recall, slower. pgvector default 40. */
@@ -100,7 +111,7 @@ export async function vectorSearch(tx: Tx, p: VectorSearchParams): Promise<Retri
   // outer ORDER BY restores it.
   await tx.client.query(`SET LOCAL hnsw.ef_search = ${Math.max(p.k, p.efSearch ?? 100)}`);
   await tx.client.query("SET LOCAL hnsw.iterative_scan = relaxed_order");
-  const v = visibility(p.principals, p.filters ?? {}, 4);
+  const v = visibility(p.organizationId, p.principals, p.filters ?? {}, 4);
   // <=> is cosine DISTANCE (0 = same direction, 2 = opposite).
   // cosine similarity = 1 - distance. Not a calibrated probability.
   const sql = `
@@ -135,6 +146,8 @@ export function buildTsQueries(query: string): { words: string | null; identifie
 export interface KeywordSearchParams {
   query: string;
   k: number;
+  /** Tenant of the caller: filtered explicitly, not only by RLS. */
+  organizationId: string;
   principals: string[];
   filters?: SearchFilters;
 }
@@ -142,7 +155,7 @@ export interface KeywordSearchParams {
 export async function keywordSearch(tx: Tx, p: KeywordSearchParams): Promise<RetrievedChunk[]> {
   const { words, identifiers } = buildTsQueries(p.query);
   if (!words && !identifiers) return [];
-  const v = visibility(p.principals, p.filters ?? {}, 4);
+  const v = visibility(p.organizationId, p.principals, p.filters ?? {}, 4);
   // OR-ed tsqueries: English stems, French stems, raw identifiers. ts_rank_cd
   // rewards proximity; normalization 32 maps rank to rank/(rank+1).
   const sql = `

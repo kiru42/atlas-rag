@@ -3,11 +3,14 @@
  * roles (atlas_app / atlas_worker), raw SQL included: if the application
  * forgets a filter, the database must still refuse.
  */
+import pg from "pg";
 import { afterAll, describe, expect, it } from "vitest";
 import { tenantContextFor } from "@/lib/auth/principal";
 import { getPool } from "@/lib/db/pool";
-import { withTenant } from "@/lib/db/tenant";
+import { withTenant, type Tx } from "@/lib/db/tenant";
+import { getQueryEmbedder } from "@/lib/ingestion/embedding-models";
 import { retrieve } from "@/lib/retrieval/retrieve";
+import { keywordSearch, vectorSearch } from "@/lib/retrieval/sql";
 import { documentIdByTitle, ownerQuery, principal } from "./helpers";
 
 afterAll(async () => {
@@ -47,6 +50,41 @@ describe("cross-tenant isolation (RLS)", () => {
     const worker = await getPool("worker").query("SELECT count(*)::int AS n FROM document_chunks");
     expect(app.rows[0].n).toBe(0);
     expect(worker.rows[0].n).toBe(0);
+  });
+
+  it("the explicit retrieval filter alone blocks other tenants' documents (RLS off: owner role)", async () => {
+    // Defence in depth (ADR 0003): group names such as group:engineering exist
+    // in both tenants, so the ACL EXISTS alone matches Contoso documents for a
+    // Fabrikam user. The owner role bypasses RLS: only the SQL filter remains.
+    const erin = await principal("erin@fabrikam.example");
+    const owner = new pg.Client({ connectionString: process.env.MIGRATION_DATABASE_URL });
+    await owner.connect();
+    try {
+      const tx = { client: owner } as unknown as Tx;
+      const rls = (await owner.query("SELECT rolbypassrls OR rolsuper AS bypass FROM pg_roles WHERE rolname = current_user"))
+        .rows[0];
+      expect(rls.bypass).toBe(true); // proves RLS is not what filters below
+      const embedder = await getQueryEmbedder(getPool("app"));
+      const [embedding] = (await embedder.embed(["engineering runbook deployment architecture decision"])).vectors;
+      const search = { organizationId: erin.organizationId, principals: erin.principals, k: 200 };
+      const vector = await vectorSearch(tx, {
+        ...search,
+        embedding: embedding!,
+        modelKey: embedder.modelKey,
+        dimensions: embedder.dimensions,
+      });
+      const keyword = await keywordSearch(tx, { ...search, query: "engineering runbook deployment architecture decision" });
+      const docs = [...vector, ...keyword].map((c) => c.documentId);
+      const foreign = docs.length
+        ? await ownerQuery<{ n: number }>(
+            "SELECT count(DISTINCT id)::int AS n FROM documents WHERE id = ANY($1::uuid[]) AND organization_id <> $2",
+            [docs, erin.organizationId],
+          )
+        : [{ n: 0 }];
+      expect(foreign[0]!.n).toBe(0);
+    } finally {
+      await owner.end();
+    }
   });
 
   it("rejects writes into another tenant (WITH CHECK)", async () => {

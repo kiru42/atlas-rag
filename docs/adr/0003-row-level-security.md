@@ -24,11 +24,11 @@ Per request, `withTenant()` (`src/lib/db/tenant.ts`) opens a transaction and set
 - `owner_only` (RESTRICTIVE) on conversations, messages, citations, feedback.
 - Audit logs are insert-only for runtime roles.
 
-Retrieval SQL **also** filters explicitly (tenant, ACL, current version) — defence in depth and better plans; RLS is the backstop.
+Retrieval SQL **also** filters explicitly (tenant, ACL, current version) — defence in depth and better plans; RLS is the backstop. The explicit tenant predicate (`d.organization_id` / `c.organization_id` in `src/lib/retrieval/sql.ts`) is required because principal names are not unique across tenants (`group:engineering` exists in both Contoso and Fabrikam): the ACL `EXISTS` alone is not a tenant boundary.
 
 ## Consequences
 
-- A forgotten `WHERE` cannot leak data; integration tests run raw SQL as the runtime roles to prove it (`tests/integration/security.test.ts`).
+- A forgotten `WHERE` cannot leak data; integration tests run raw SQL as the runtime roles to prove it (`tests/integration/security.test.ts`). The same file proves the converse: with RLS out of the picture (owner role), the explicit retrieval filter alone returns no other-tenant document.
 - Permissions are joined at query time, never baked into vectors: a revocation applies on the next query without re-embedding.
 - Transaction-local settings are mandatory with connection pooling (session-level `SET` would leak a tenant to the next request on the same connection).
 - RLS adds planning cost; the ACL `EXISTS` is indexed (`document_permissions (organization_id, principal, document_id)`). Measure with `EXPLAIN (ANALYZE)` on your data before tuning.

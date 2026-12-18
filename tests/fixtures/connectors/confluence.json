@@ -1,5 +1,5 @@
 {
-  "_comment": "FIXTURES shaped like Confluence Cloud REST v2/v1 responses. Fictional data.",
+  "_comment": "FIXTURES shaped like Confluence Cloud REST v2 responses (spaces, pages, ancestors, restriction-state, permissions) and the v1 group-by-id response. Fictional data.",
   "spaces": {
     "results": [
       {
@@ -60,31 +60,116 @@
       }
     }
   },
-  "restrictionsNone": {
-    "operation": "read",
-    "restrictions": {
-      "user": {
-        "results": []
-      },
-      "group": {
-        "results": []
+  "ancestorsOf1002": {
+    "results": [
+      {
+        "id": "1001",
+        "type": "page"
       }
-    }
+    ],
+    "_links": {}
   },
-  "restrictionsGroup": {
-    "operation": "read",
-    "restrictions": {
-      "user": {
-        "results": []
+  "ancestorsNone": {
+    "results": [],
+    "_links": {}
+  },
+  "stateOpen": {
+    "state": "OPEN"
+  },
+  "stateEditRestricted": {
+    "state": "EDIT_RESTRICTED",
+    "createdAt": "2026-11-02T10:00:00.000Z",
+    "createdBy": "557058:aaaa"
+  },
+  "stateViewRestricted": {
+    "state": "VIEW_RESTRICTED",
+    "createdAt": "2026-11-02T10:00:00.000Z",
+    "createdBy": "557058:aaaa"
+  },
+  "readPermissionsLeadsAndSre": {
+    "results": [
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "group",
+          "principalId": "g-leads"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
       },
-      "group": {
-        "results": [
-          {
-            "type": "group",
-            "name": "engineering-leads"
-          }
-        ]
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "group",
+          "principalId": "g-sre"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
+      },
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "user",
+          "principalId": "557058:bbbb"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
       }
+    ],
+    "_links": {}
+  },
+  "readPermissionsLeadsAndEngineering": {
+    "results": [
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "group",
+          "principalId": "g-leads"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
+      },
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "group",
+          "principalId": "g-eng"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
+      }
+    ],
+    "_links": {}
+  },
+  "readPermissionsUsersOnly": {
+    "results": [
+      {
+        "operation": "read",
+        "principal": {
+          "principalType": "user",
+          "principalId": "557058:bbbb"
+        },
+        "createdAt": "2026-11-02T10:00:00.000Z",
+        "createdBy": "557058:aaaa"
+      }
+    ],
+    "_links": {}
+  },
+  "groupsById": {
+    "g-leads": {
+      "type": "group",
+      "name": "engineering-leads",
+      "id": "g-leads"
+    },
+    "g-sre": {
+      "type": "group",
+      "name": "sre",
+      "id": "g-sre"
+    },
+    "g-eng": {
+      "type": "group",
+      "name": "engineering",
+      "id": "g-eng"
     }
   }
 }

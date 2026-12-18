@@ -7,19 +7,29 @@
  *   GET /wiki/api/v2/spaces?keys=ENG                       → space id
  *   GET /wiki/api/v2/spaces/{id}/pages?body-format=storage → pages (cursor pagination via _links.next)
  *   GET /wiki/api/v2/pages/{id}?body-format=storage        → page body (XHTML "storage" format)
- *   GET /wiki/rest/api/content/{id}/restriction/byOperation/read (v1) → read restrictions
+ *   GET /wiki/api/v2/pages/{id}/ancestors                  → parent chain, top to bottom
+ *   GET /wiki/api/v2/{pages|folders|...}/{id}/restriction-state → OPEN | EDIT_RESTRICTED | VIEW_RESTRICTED
+ *   GET /wiki/api/v2/{pages|folders|...}/{id}/permissions?operation=read → direct readers
+ *   GET /wiki/rest/api/group/by-id?id=…                    → group name (v1, not deprecated)
  * Auth: Basic <email:API token> (secret_ref resolves to "email:token") or OAuth 2.0 (3LO).
  *
  * Change detection: page version numbers kept in the cursor; deletions are
- * detected by full listing (pages that disappeared). Permissions: page read
- * restrictions on groups map to `group:<name>`; pages without restrictions get
- * the data source's default principals (space-level access). Pages restricted
- * to individual users only are fail-closed (no principal → admins only),
- * because Atlas cannot map Atlassian account ids to identities without an
- * identity-mapping table (see docs/STATUS.md).
+ * detected by full listing (pages that disappeared).
+ *
+ * Permissions (docs/adr/0009): view restrictions are INHERITED in Confluence —
+ * a page is readable only by people who can read every view-restricted
+ * ancestor. The v2 endpoints return *direct* restrictions only, so Atlas walks
+ * the chain (ancestors + the page) and intersects the groups allowed at each
+ * view-restricted level. No view restriction anywhere → the data source's
+ * default principals (space-level access). Restrictions on individual users
+ * are not mapped (no account-id → identity table yet, see docs/STATUS.md), so
+ * a level restricted to users only leaves no principal (admins only).
+ * Fail closed: if any part of the chain cannot be read (HTTP error, unknown
+ * ancestor type, unexpected state), the item gets NO principal. Rejected
+ * credentials still stop the sync (ConnectorAuthError).
  */
 import { httpJson } from "./http";
-import type { ChangePage, Connector, ConnectorContext, SourceItem } from "./types";
+import { ConnectorAuthError, type ChangePage, type Connector, type ConnectorContext, type SourceItem } from "./types";
 
 interface V2Page {
   id: string;
@@ -33,9 +43,27 @@ interface V2List<T> {
   results: T[];
   _links?: { next?: string; base?: string };
 }
-interface Restrictions {
-  restrictions: { user?: { results: { accountId: string }[] }; group?: { results: { name: string }[] } };
+interface Ancestor {
+  id: string;
+  type: string;
 }
+interface RestrictionState {
+  state: string;
+}
+interface ContentPermission {
+  operation: "read" | "update";
+  principal: { principalType: "user" | "group"; principalId: string };
+}
+
+const ANCESTORS_LIMIT = 250;
+
+/** Ancestor types whose restrictions the v2 API exposes (an `embed` has none: fail closed). */
+const CONTENT_PATH: Record<string, string> = {
+  page: "pages",
+  folder: "folders",
+  whiteboard: "whiteboards",
+  database: "databases",
+};
 
 async function auth(ctx: ConnectorContext): Promise<Record<string, string>> {
   if (!ctx.connection?.secretRef) throw new Error("Confluence connection requires secret_ref (email:api_token)");
@@ -133,17 +161,59 @@ export class ConfluenceConnector implements Connector {
   }
 
   async getPermissions(ctx: ConnectorContext, item: SourceItem): Promise<string[]> {
-    const r = await httpJson<Restrictions>(
-      `${base(ctx)}/wiki/rest/api/content/${item.sourceItemId}/restriction/byOperation/read`,
-      {
-        fetch: ctx.fetch,
-        headers: await auth(ctx),
-        signal: ctx.signal,
-      },
-    );
-    const groups = r.restrictions.group?.results ?? [];
-    const users = r.restrictions.user?.results ?? [];
-    if (groups.length === 0 && users.length === 0) return ctx.defaultPrincipals; // inherits space access
-    return groups.map((g) => `group:${g.name.replace(/[^A-Za-z0-9._@-]/g, "-")}`); // user-only restrictions → fail closed
+    try {
+      const headers = await auth(ctx);
+      const get = <T>(path: string) => httpJson<T>(`${base(ctx)}${path}`, { fetch: ctx.fetch, headers, signal: ctx.signal });
+      // Ancestors come top to bottom, `limit` at most; the ones above are the
+      // ancestors of the first (highest) one returned.
+      const chain: Ancestor[] = [{ id: item.sourceItemId, type: "page" }];
+      for (let from = chain[0]!; ;) {
+        const path = `/wiki/api/v2/${collectionOf(from)}/${from.id}/ancestors?limit=${ANCESTORS_LIMIT}`;
+        const batch = (await get<V2List<Ancestor>>(path)).results;
+        chain.unshift(...batch);
+        if (batch.length < ANCESTORS_LIMIT) break;
+        from = batch[0]!;
+      }
+
+      let allowed = null as Set<string> | null; // null = no view restriction so far
+      for (const level of chain) {
+        const groups = await viewRestrictedGroups(get, level);
+        if (groups === null) continue;
+        allowed = allowed === null ? groups : new Set([...allowed].filter((g) => groups.has(g)));
+      }
+      if (allowed === null) return ctx.defaultPrincipals; // space-level access
+      return [...allowed].map((name) => `group:${name.replace(/[^A-Za-z0-9._@-]/g, "-")}`);
+    } catch (error) {
+      if (error instanceof ConnectorAuthError) throw error;
+      return []; // restriction data unreadable → fail closed (admins only)
+    }
   }
+}
+
+type Get = <T>(path: string) => Promise<T>;
+
+function collectionOf(level: Ancestor): string {
+  const collection = CONTENT_PATH[level.type];
+  if (!collection) throw new Error(`no restriction API for content type ${level.type}`);
+  return collection;
+}
+
+/** Group names allowed to view one level of the chain, or null when that level has no view restriction. */
+async function viewRestrictedGroups(get: Get, level: Ancestor): Promise<Set<string> | null> {
+  const collection = collectionOf(level);
+  const { state } = await get<RestrictionState>(`/wiki/api/v2/${collection}/${level.id}/restriction-state`);
+  if (state === "OPEN" || state === "EDIT_RESTRICTED") return null; // edit restrictions are not inherited
+  if (state !== "VIEW_RESTRICTED") throw new Error(`unknown restriction state ${state}`);
+  const groups = new Set<string>();
+  let next: string | undefined = `/wiki/api/v2/${collection}/${level.id}/permissions?operation=read&limit=250`;
+  while (next) {
+    const page: V2List<ContentPermission> = await get<V2List<ContentPermission>>(next);
+    for (const p of page.results) {
+      if (p.operation !== "read" || p.principal.principalType !== "group") continue;
+      const group = await get<{ name: string }>(`/wiki/rest/api/group/by-id?id=${encodeURIComponent(p.principal.principalId)}`);
+      groups.add(group.name);
+    }
+    next = page._links?.next;
+  }
+  return groups;
 }

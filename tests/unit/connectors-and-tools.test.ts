@@ -75,17 +75,93 @@ describe("Confluence connector (fixtures)", () => {
     expect(page!.deletions).toEqual(["0999"]);
   });
 
-  it("maps group restrictions, inherits space defaults, and fails closed on 401", async () => {
+  /**
+   * A fake Confluence site: routes request paths to fixtures (query string
+   * ignored, except the group id of /group/by-id); anything else is a 404,
+   * like the real API.
+   */
+  function confluenceSite(routes: Record<string, unknown>) {
+    return vi.fn(async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname === "/wiki/rest/api/group/by-id") {
+        const group = f.groupsById[u.searchParams.get("id") ?? ""];
+        return group ? json(group) : json({ message: "not found" }, 404);
+      }
+      return u.pathname in routes ? json(routes[u.pathname]) : json({ message: "not found" }, 404);
+    });
+  }
+  const child = { sourceItemId: "1002" } as never;
+
+  it("a child page inherits the view restriction of its restricted parent", async () => {
+    const fetchMock = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": f.ancestorsOf1002,
+      "/wiki/api/v2/pages/1001/restriction-state": f.stateViewRestricted,
+      "/wiki/api/v2/pages/1001/permissions": f.readPermissionsLeadsAndSre,
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateOpen,
+    });
+    const principals = await new ConfluenceConnector().getPermissions(ctx({ fetch: fetchMock as never }), child);
+    // Not the space default (group:engineering): only the parent's readers.
+    expect(principals.sort()).toEqual(["group:engineering-leads", "group:sre"]);
+  });
+
+  it("intersects the readers of every view-restricted level and ignores users and edit-only restrictions", async () => {
+    const fetchMock = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": f.ancestorsOf1002,
+      "/wiki/api/v2/pages/1001/restriction-state": f.stateViewRestricted,
+      "/wiki/api/v2/pages/1001/permissions": f.readPermissionsLeadsAndSre,
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateViewRestricted,
+      "/wiki/api/v2/pages/1002/permissions": f.readPermissionsLeadsAndEngineering,
+    });
     const c = new ConfluenceConnector();
-    const item = { sourceItemId: "1001" } as never;
-    expect(await c.getPermissions(ctx({ fetch: (async () => json(f.restrictionsGroup)) as never }), item)).toEqual([
-      "group:engineering-leads",
-    ]);
-    expect(await c.getPermissions(ctx({ fetch: (async () => json(f.restrictionsNone)) as never }), item)).toEqual([
-      "group:engineering",
-    ]);
+    expect(await c.getPermissions(ctx({ fetch: fetchMock as never }), child)).toEqual(["group:engineering-leads"]);
+    // Nothing is read from the deprecated v1 content-restrictions API.
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/rest/api/content/"))).toBe(false);
+
+    const editOnly = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": f.ancestorsOf1002,
+      "/wiki/api/v2/pages/1001/restriction-state": f.stateEditRestricted,
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateOpen,
+    });
+    expect(await c.getPermissions(ctx({ fetch: editOnly as never }), child)).toEqual(["group:engineering"]); // space default
+
+    const usersOnly = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": f.ancestorsOf1002,
+      "/wiki/api/v2/pages/1001/restriction-state": f.stateViewRestricted,
+      "/wiki/api/v2/pages/1001/permissions": f.readPermissionsUsersOnly,
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateOpen,
+    });
+    expect(await c.getPermissions(ctx({ fetch: usersOnly as never }), child)).toEqual([]); // admins only
+  });
+
+  it("gives a page without any view restriction in its chain the space default readers", async () => {
+    const fetchMock = confluenceSite({
+      "/wiki/api/v2/pages/1001/ancestors": f.ancestorsNone,
+      "/wiki/api/v2/pages/1001/restriction-state": f.stateOpen,
+    });
+    expect(
+      await new ConfluenceConnector().getPermissions(ctx({ fetch: fetchMock as never }), { sourceItemId: "1001" } as never),
+    ).toEqual(["group:engineering"]);
+  });
+
+  it("fails closed when the restriction chain cannot be read, and stops the sync on rejected credentials", async () => {
+    const c = new ConfluenceConnector();
+    const missingParentState = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": f.ancestorsOf1002,
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateOpen,
+    }); // 404 on the parent's restriction state
+    expect(await c.getPermissions(ctx({ fetch: missingParentState as never }), child)).toEqual([]);
+
+    const embedAncestor = confluenceSite({
+      "/wiki/api/v2/pages/1002/ancestors": { results: [{ id: "77", type: "embed" }], _links: {} },
+      "/wiki/api/v2/pages/1002/restriction-state": f.stateOpen,
+    });
+    expect(await c.getPermissions(ctx({ fetch: embedAncestor as never }), child)).toEqual([]);
+
+    const badRequest = vi.fn(async () => json({ message: "bad request" }, 400));
+    expect(await c.getPermissions(ctx({ fetch: badRequest as never }), child)).toEqual([]);
+
     await expect(
-      c.getPermissions(ctx({ fetch: (async () => json({ message: "unauthorized" }, 401)) as never }), item),
+      c.getPermissions(ctx({ fetch: (async () => json({ message: "unauthorized" }, 401)) as never }), child),
     ).rejects.toBeInstanceOf(ConnectorAuthError);
   });
 });

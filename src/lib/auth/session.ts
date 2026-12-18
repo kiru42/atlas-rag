@@ -3,7 +3,7 @@
  * and route handlers. Never trust role/groups from the cookie: reload them.
  */
 import "server-only";
-import { forbidden, redirect } from "next/navigation";
+import { notFound, redirect } from "next/navigation";
 import { auth } from "@/auth";
 import { withTenant } from "@/lib/db/tenant";
 import { principalsFor, type Principal, type Role } from "./principal";
@@ -53,6 +53,8 @@ export async function requirePrincipal(): Promise<Principal> {
 
 export async function requireAdmin(): Promise<Principal> {
   const p = await requirePrincipal();
-  if (p.role !== "admin") forbidden();
+  // 404 rather than 403: non-admins do not learn that admin pages exist.
+  // (forbidden() would need the experimental authInterrupts flag.)
+  if (p.role !== "admin") notFound();
   return p;
 }

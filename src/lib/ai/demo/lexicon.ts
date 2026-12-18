@@ -14,7 +14,7 @@ export const DEMO_CONCEPTS: Record<string, RegExp> = {
   vacation: /\b(vacations?|holidays?|paid time off|pto|annual leave|conges?(?: payes)?|vacances|jours? de repos)\b/,
   deployment: /\b(deploy\w*|deploiement\w*|deployer|mise en production|rollout|rollback|release pipeline)\b/,
   security: /\b(security|securite|mfa|multi-factor|authentification|vpn)\b/,
-  password: /\b(passwords?|mots? de passe|passphrase)\b/,
+  password: /\b(passwords?|mots? de passe|passphrases?)\b/,
   sales: /\b(sales|revenues?|ventes?|chiffre d.affaires|turnover)\b/,
   expense: /\b(expenses?|notes? de frais|reimburse\w*|rembourse\w*|allowance|indemnite\w*)\b/,
   salary: /\b(salar(?:y|ies)|salaires?|compensation|remuneration|pay bands?|grilles? salariales?)\b/,

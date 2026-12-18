@@ -7,10 +7,15 @@
  *    this exact question).
  * 3. Copy their most relevant sentences VERBATIM with an [n] citation.
  * 4. Abstain when nothing overlaps enough.
+ * Two small safeguards keep the demo honest on the seed corpus: sentences
+ * that look like injected instructions are never copied, and superseded
+ * documents are skipped when a current one qualifies (unless the question
+ * asks what changed). A real model gets the same signals through the prompt.
  * The text is streamed word by word so the UI behaves like a real model.
  * Quality is intentionally modest; it exists to run the full pipeline offline.
  */
 import type { AnswerGenerator, AnswerStream, EvidenceItem, GenerationInput } from "@/lib/ai/types";
+import { looksLikeInjectedInstruction } from "@/lib/generation/injection";
 import { contentTerms } from "@/lib/text/terms";
 import { conceptsIn } from "./lexicon";
 
@@ -30,8 +35,11 @@ function sentencesOf(text: string): string[] {
     .map((l) => l.replace(/^\s*(?:[-*+]|\d+\.)\s+/, "").replace(/\*\*/g, "").trim())
     .flatMap((l) => l.split(/(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9])/u))
     .map((s) => s.trim())
-    .filter((s) => s.split(/\s+/).length >= 4);
+    .filter((s) => s.split(/\s+/).length >= 4 && !looksLikeInjectedInstruction(s));
 }
+
+const ASKS_FOR_CHANGES = /\b(chang\w*|previous|former|old(?:er)?|differen\w*|compar\w*|version 1|v1|précédente?|ancienne?|évolu\w*)\b/i;
+const isSuperseded = (e: EvidenceItem) => /status: superseded/i.test(e.label);
 
 /** Stems too generic to signal relevance on their own ("policy", "company"...). */
 const GENERIC = new Set(["polici", "politi", "docume", "proced", "compan", "employ", "contos", "inform", "guide", "rules"]);
@@ -54,8 +62,11 @@ export function composeExtractiveAnswer(input: GenerationInput, maxItems = 2, ma
     score: overlap(queryTerms, queryConcepts, `${e.label}\n${e.headingPath ?? ""}\n${e.content}`),
   }));
   const tools = scored.filter((s) => s.e.kind === "tool");
-  const chunks = scored
-    .filter((s) => s.e.kind === "chunk" && s.score >= threshold)
+  let qualifying = scored.filter((s) => s.e.kind === "chunk" && s.score >= threshold);
+  if (!ASKS_FOR_CHANGES.test(input.question) && qualifying.some((s) => !isSuperseded(s.e))) {
+    qualifying = qualifying.filter((s) => !isSuperseded(s.e));
+  }
+  const chunks = qualifying
     .sort((a, b) => b.score - a.score || a.e.ordinal - b.e.ordinal)
     .slice(0, maxItems);
 

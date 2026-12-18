@@ -20,6 +20,7 @@ import { getAi } from "@/lib/ai";
 import { chunkDocument, type Chunk } from "@/lib/chunking";
 import { buildEmbeddingInput } from "@/lib/chunking/embedding-input";
 import { withTenant, workerContext, type Tx } from "@/lib/db/tenant";
+import { looksLikeInjectedInstruction } from "@/lib/generation/injection";
 import { setJobStage, type JobRow } from "@/lib/queue/runner";
 import { PermanentError } from "@/lib/queue/retry";
 import { getBlobStore } from "@/lib/storage/blob-store";
@@ -177,7 +178,11 @@ export async function ingestDocument(job: JobRow): Promise<IngestResult> {
       // 4. Embed (children/leaves only; parents are context, not search units)
       //    with every model that must be written: the active one and, during
       //    an embedding migration, the one being built (dual write).
-      await setJobStage(job, "embedding", { chunks: chunks.length });
+      // Instruction-like text in a source is surfaced to admins (job progress),
+      // not silently dropped: the document may legitimately quote such text.
+      const suspicious = chunks.filter((c) => looksLikeInjectedInstruction(c.content)).length;
+      if (suspicious > 0) log.warn("ingest.suspicious_instructions", { documentId, chunks: suspicious });
+      await setJobStage(job, "embedding", { chunks: chunks.length, suspiciousChunks: suspicious });
       const embeddable = chunks.map((c, i) => ({ c, id: chunkIds[i]! })).filter(({ c }) => c.kind !== "parent");
       const inputs = embeddable.map(({ c }) => buildEmbeddingInput({ documentTitle: title, headingPath: c.headingPath, content: c.content }));
       const inputHashes = inputs.map((t) => sha256(t));

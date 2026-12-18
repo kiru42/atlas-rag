@@ -113,7 +113,7 @@ flowchart LR
   RET --> D & E
 ```
 
-Every database access runs in a transaction that sets the tenant and the caller's principals (`src/lib/db/tenant.ts`); RLS policies enforce tenant isolation and document ACLs, and retrieval SQL filters ACLs explicitly before anything reaches a model. Decisions are recorded in [docs/adr](docs/adr).
+Every database access runs in a transaction that sets the tenant and the caller's principals (`src/lib/db/tenant.ts`); RLS policies enforce tenant isolation and document ACLs, and retrieval SQL filters tenant and ACLs explicitly as well (defence in depth) before anything reaches a model. Decisions are recorded in [docs/adr](docs/adr).
 
 ## Project structure
 

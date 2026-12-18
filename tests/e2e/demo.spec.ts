@@ -85,6 +85,23 @@ test("admin upload is indexed by the worker and becomes searchable", async ({ pa
   await expect(answer.getByTestId("answer-text")).toContainText("11:30");
 });
 
+test("search playground columns do not overlap (long titles and excerpts wrap inside their cell)", async ({ page }) => {
+  await login(page, "alice@contoso.example");
+  await page.goto("/admin/search?q=remote%20work%20policy%20equipment%20allowance&strategy=hybrid");
+  await expect(page.getByTestId("search-result").first()).toBeVisible();
+  // A cell whose content is wider than the cell paints over its neighbours.
+  const overflowing = await page
+    .getByTestId("search-result")
+    .evaluateAll((rows) =>
+      rows.flatMap((row, r) =>
+        [...row.querySelectorAll("td")]
+          .map((td, c) => ({ cell: `${r}:${c}`, overflow: td.scrollWidth - td.clientWidth }))
+          .filter((x) => x.overflow > 1),
+      ),
+    );
+  expect(overflowing).toEqual([]);
+});
+
 test("rejects an invalid upload with a clear message", async ({ page }) => {
   await login(page, "alice@contoso.example");
   await page.goto("/admin/documents");

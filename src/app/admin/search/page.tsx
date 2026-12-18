@@ -96,7 +96,8 @@ export default async function SearchPlayground({ searchParams }: PageProps<"/adm
               {result.chunks.map((c) => (
                 <TableRow key={c.chunkId} data-testid="search-result">
                   <TableCell className="tabular-nums">{c.rank}</TableCell>
-                  <TableCell className="max-w-64 text-xs">
+                  {/* Table cells default to whitespace-nowrap: long text must wrap or it paints over the next column. */}
+                  <TableCell className="max-w-64 min-w-40 text-xs whitespace-normal break-words">
                     <span className="font-medium">{c.title}</span>
                     {c.headingPath && <span className="text-muted-foreground"> › {c.headingPath}</span>}
                     {c.language && (
@@ -112,7 +113,9 @@ export default async function SearchPlayground({ searchParams }: PageProps<"/adm
                     {c.keywordRank ? `${c.keywordRank} (${c.keywordScore?.toFixed(3)})` : "—"}
                   </TableCell>
                   <TableCell className="tabular-nums text-xs">{c.rrfScore?.toFixed(4) ?? "—"}</TableCell>
-                  <TableCell className="max-w-md text-xs text-muted-foreground">{c.content.slice(0, 220)}</TableCell>
+                  <TableCell className="max-w-md min-w-64 text-xs whitespace-normal break-words text-muted-foreground">
+                    {c.content.slice(0, 220)}
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

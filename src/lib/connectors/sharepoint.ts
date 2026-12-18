@@ -10,17 +10,28 @@
  * Token: client credentials, scope https://graph.microsoft.com/.default.
  *
  * Incremental sync: the deltaLink is the checkpoint. Deleted items carry a
- * `deleted` facet. The `Prefer: deltashowsharingchanges` header asks Graph to
- * also report permission-only changes. Change notifications (webhooks) can
- * trigger a sync early; the delta query remains the source of truth.
+ * `deleted` facet. `Prefer: deltashowsharingchanges` asks Graph to also report
+ * permission-only changes; Graph requires it to be sent together with
+ * `deltashowremovedasdeleted` (items the app can no longer see come back as
+ * deleted) and `deltatraversepermissiongaps`. Change notifications (webhooks)
+ * can trigger a sync early; the delta query remains the source of truth.
+ *
+ * Expired token: Graph answers 410 Gone with a Location header that starts a
+ * fresh enumeration. That enumeration lists what exists, not what was deleted
+ * meanwhile, so its pages are marked as a resync (ChangePage.resync) and the
+ * sync engine deletes, once the last page is processed, every document the
+ * resync did not see. An interrupted resync resumes from its nextLink with the
+ * same id (kept in the cursor).
  */
+import { randomUUID } from "node:crypto";
 import { ClientSecretCredential, DefaultAzureCredential, type TokenCredential } from "@azure/identity";
 import { mimeTypeForFilename } from "@/lib/ingestion/extract";
-import { httpBytes, httpJson } from "./http";
+import { GoneError, httpBytes, httpJson } from "./http";
 import type { ChangePage, Connector, ConnectorContext, SourceItem } from "./types";
 
 const GRAPH = "https://graph.microsoft.com/v1.0";
 const SCOPE = "https://graph.microsoft.com/.default";
+const DELTA_PREFER = "deltashowremovedasdeleted, deltatraversepermissiongaps, deltashowsharingchanges";
 
 interface DriveItem {
   id: string;
@@ -106,11 +117,22 @@ export class SharePointConnector implements Connector {
   }
 
   async *listChanges(ctx: ConnectorContext): AsyncIterable<ChangePage> {
-    const headers = { ...(await this.headers(ctx)), Prefer: "deltashowsharingchanges" };
-    let url: string | undefined =
-      (ctx.cursor.deltaLink as string | undefined) ?? `${GRAPH}/drives/${this.driveId(ctx)}/root/delta`;
+    const headers = { ...(await this.headers(ctx)), Prefer: DELTA_PREFER };
+    const root = `${GRAPH}/drives/${this.driveId(ctx)}/root/delta`;
+    let url: string | undefined = (ctx.cursor.deltaLink as string | undefined) ?? root;
+    let resyncId = ctx.cursor.resyncId as string | undefined;
+    let restarts = 0;
     while (url) {
-      const page: DeltaPage = await httpJson<DeltaPage>(url, { fetch: ctx.fetch, headers, signal: ctx.signal });
+      let page: DeltaPage;
+      try {
+        page = await httpJson<DeltaPage>(url, { fetch: ctx.fetch, headers, signal: ctx.signal });
+      } catch (error) {
+        if (!(error instanceof GoneError) || restarts++ > 0) throw error; // a second 410 in one run: give up
+        // Token expired: start a full enumeration (a new resync, even if one was running).
+        resyncId = randomUUID();
+        url = error.location ?? root;
+        continue;
+      }
       const upserts: SourceItem[] = [];
       const deletions: string[] = [];
       for (const item of page.value) {
@@ -130,10 +152,19 @@ export class SharePointConnector implements Connector {
           metadata: { driveId: this.driveId(ctx) },
         });
       }
-      // Checkpoint: the nextLink lets an interrupted sync resume mid-enumeration;
-      // the final deltaLink is used for the next incremental run.
-      const cursor = page["@odata.deltaLink"] ? { deltaLink: page["@odata.deltaLink"] } : { deltaLink: page["@odata.nextLink"] };
-      yield { upserts, deletions, cursor, fullListing: false };
+      // Checkpoint: the nextLink lets an interrupted sync resume mid-enumeration
+      // (with its resync id); the final deltaLink is used for the next incremental run.
+      const done = Boolean(page["@odata.deltaLink"]);
+      const cursor = done
+        ? { deltaLink: page["@odata.deltaLink"] }
+        : { deltaLink: page["@odata.nextLink"], ...(resyncId ? { resyncId } : {}) };
+      yield {
+        upserts,
+        deletions,
+        cursor,
+        fullListing: false,
+        ...(resyncId ? { resync: { id: resyncId, complete: done } } : {}),
+      };
       url = page["@odata.nextLink"];
     }
   }

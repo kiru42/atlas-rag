@@ -6,6 +6,8 @@
  *      replace permissions NOW (a revocation must not wait for a re-index) →
  *      enqueue an idempotent ingest job (key = document + content hash);
  *   2. deletions: propagate immediately (chunks and vectors removed);
+ *      after the last page of a resync (full re-enumeration, see
+ *      ChangePage.resync), delete the documents the resync did not see;
  *   3. persist the page cursor (checkpoint) — but only if every item of the
  *      page succeeded. Otherwise the cursor stays put and the next run
  *      re-processes the page; idempotent jobs make that safe (at-least-once).
@@ -105,10 +107,11 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
             const blobUri = await getBlobStore().put(`${orgId}/${rawSha}`, bytes, item.mimeType);
             const inserted = await withTenant("worker", ctxDb, async (tx) => {
               const doc = await tx.client.query<{ id: string; status: string }>(
-                `INSERT INTO documents (organization_id, data_source_id, source_item_id, title, source_url, mime_type, language, metadata)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+                `INSERT INTO documents (organization_id, data_source_id, source_item_id, title, source_url, mime_type, language, metadata, last_seen_resync)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $10)
                  ON CONFLICT (organization_id, data_source_id, source_item_id)
-                 DO UPDATE SET title = coalesce($9, documents.title), source_url = EXCLUDED.source_url, mime_type = EXCLUDED.mime_type
+                 DO UPDATE SET title = coalesce($9, documents.title), source_url = EXCLUDED.source_url, mime_type = EXCLUDED.mime_type,
+                               last_seen_resync = coalesce($10, documents.last_seen_resync)
                  RETURNING id, status`,
                 [
                   orgId,
@@ -120,6 +123,7 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
                   item.language ?? null,
                   JSON.stringify(item.metadata),
                   item.title,
+                  page.resync?.id ?? null,
                 ],
               );
               const documentId = doc.rows[0]!.id;
@@ -181,6 +185,26 @@ export async function syncDataSource(job: JobRow, deps: { fetch?: typeof fetch }
         if (pageFailed) {
           stats.status = "partial";
           break; // keep the previous checkpoint; the next run retries this page
+        }
+        if (page.resync?.complete) {
+          // The re-enumeration saw every live item: whatever it did not stamp
+          // was deleted in the source while the incremental feed was lost.
+          const gone = await withTenant(
+            "worker",
+            ctxDb,
+            async ({ client }) =>
+              (
+                await client.query<{ id: string }>(
+                  `SELECT id FROM documents WHERE data_source_id = $1 AND status <> 'deleted'
+                     AND last_seen_resync IS DISTINCT FROM $2::uuid`,
+                  [dataSourceId, page.resync!.id],
+                )
+              ).rows,
+          );
+          for (const doc of gone) {
+            await deleteDocument(orgId, doc.id, `not found by the ${source.kind} resync`, source.retention_days);
+            stats.deleted += 1;
+          }
         }
         await withTenant("worker", ctxDb, ({ client }) =>
           client.query(

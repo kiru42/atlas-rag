@@ -128,6 +128,8 @@ export const documents = pgTable("documents", {
   updatedAt: ts("updated_at").notNull().defaultNow(),
   deletedAt: ts("deleted_at"),
   purgeAfter: ts("purge_after"),
+  /** Id of the last full re-enumeration (resync) that saw this item (migration 0007). */
+  lastSeenResync: uuid("last_seen_resync"),
 });
 
 export const documentVersions = pgTable("document_versions", {

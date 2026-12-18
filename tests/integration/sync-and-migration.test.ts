@@ -5,9 +5,13 @@
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { setConnectorForTests } from "@/lib/connectors/registry";
+import { SharePointConnector } from "@/lib/connectors/sharepoint";
+import { syncDataSource } from "@/lib/connectors/sync";
 import { withTenant, workerContext } from "@/lib/db/tenant";
 import { activateModel, coverage, enqueueReembedding, registerModel } from "@/lib/ingestion/embedding-migration";
 import { insertJob } from "@/lib/queue/jobs";
+import type { JobRow } from "@/lib/queue/runner";
 import { retrieve } from "@/lib/retrieval/retrieve";
 import { createRunner } from "@/worker/handlers";
 import { drainJobs } from "@/worker/drain";
@@ -98,6 +102,130 @@ describe("connector synchronization", () => {
     const bob = await principal("bob@contoso.example");
     const r = await retrieve(bob, "FAQ-1100 office", { strategy: "keyword", topK: 20 });
     expect(r.chunks.some((c) => c.content.includes("FAQ-1100"))).toBe(false);
+  });
+});
+
+describe("SharePoint resync after an expired delta token (410 Gone)", () => {
+  const GRAPH = "https://graph.microsoft.com/v1.0/drives/b!test";
+  let spSourceId = "";
+  const file = (id: string) => ({
+    id,
+    name: `${id}.md`,
+    cTag: `c:${id}`,
+    lastModifiedDateTime: "2026-12-01T09:00:00Z",
+    file: { mimeType: "text/markdown" },
+  });
+  const json = (body: unknown, status = 200, headers: Record<string, string> = {}) =>
+    new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
+
+  /** A fake drive: `files` exist now; the stored token is expired; one item's download can be made to fail. */
+  function graph(files: string[], opts: { failDownloadOf?: string } = {}) {
+    return async (url: string) => {
+      // First enumeration, and any later incremental call with a valid token.
+      if (url === `${GRAPH}/root/delta` || /token=t\d$/.test(url))
+        return json({ value: files.map(file), "@odata.deltaLink": `${GRAPH}/root/delta?token=t1` });
+      if (url.endsWith("token=expired"))
+        return json({ error: { code: "resyncChangesApplyDifferences", message: "Resync required." } }, 410, {
+          Location: `${GRAPH}/root/delta?token=fresh`,
+        });
+      // Fresh enumeration over two pages: the items deleted meanwhile are simply absent.
+      if (url.endsWith("token=fresh"))
+        return json({ value: files.slice(0, 1).map(file), "@odata.nextLink": `${GRAPH}/root/delta?token=fresh2` });
+      if (url.endsWith("token=fresh2"))
+        return json({ value: files.slice(1).map(file), "@odata.deltaLink": `${GRAPH}/root/delta?token=t2` });
+      const content = /items\/([^/]+)\/content$/.exec(url)?.[1];
+      if (content)
+        return content === opts.failDownloadOf
+          ? json({ error: { code: "invalidRequest" } }, 400)
+          : new Response(`# ${content}\n\nRESYNC-${content} body text.\n`);
+      if (url.endsWith("/permissions")) return json({ value: [{ roles: ["read"], link: { scope: "organization" } }] });
+      throw new Error(`unexpected ${url}`);
+    };
+  }
+
+  async function runSync(fetchImpl: (url: string) => Promise<Response>) {
+    const job = await withTenant("worker", workerContext(orgId), (tx) =>
+      insertJob(tx, {
+        organizationId: orgId,
+        type: "sync_source",
+        dataSourceId: spSourceId,
+        idempotencyKey: `test-sp-sync:${Date.now()}:${Math.random()}`,
+      }),
+    );
+    const row = {
+      id: job.jobId,
+      organization_id: orgId,
+      type: "sync_source",
+      document_id: null,
+      data_source_id: spSourceId,
+      attempts: 1,
+      max_attempts: 5,
+      payload: {},
+    } as JobRow;
+    // Run the sync directly (fake Graph), then let the worker ingest what it enqueued.
+    await ownerQuery("UPDATE ingestion_jobs SET status = 'running' WHERE id = $1", [job.jobId]);
+    const stats = await syncDataSource(row, { fetch: fetchImpl as typeof fetch });
+    await ownerQuery("UPDATE ingestion_jobs SET status = 'completed' WHERE id = $1", [job.jobId]);
+    await drainJobs(createRunner());
+    return stats;
+  }
+  const statuses = async () =>
+    Object.fromEntries(
+      (
+        await ownerQuery<{ source_item_id: string; status: string }>(
+          "SELECT source_item_id, status FROM documents WHERE data_source_id = $1 ORDER BY 1",
+          [spSourceId],
+        )
+      ).map((r) => [r.source_item_id, r.status]),
+    );
+  const expireToken = () =>
+    ownerQuery("UPDATE synchronization_cursors SET cursor = $2 WHERE data_source_id = $1", [
+      spSourceId,
+      JSON.stringify({ deltaLink: `${GRAPH}/root/delta?token=expired` }),
+    ]);
+
+  beforeAll(async () => {
+    setConnectorForTests("sharepoint", new SharePointConnector(async () => async () => "fake-token"));
+    const [ds] = await ownerQuery<{ id: string }>(
+      `INSERT INTO data_sources (organization_id, kind, name, scope, default_principals) VALUES ($1, 'sharepoint', 'test drive', $2, '{org:all}') RETURNING id`,
+      [orgId, JSON.stringify({ driveId: "b!test" })],
+    );
+    spSourceId = ds!.id;
+  });
+  afterAll(async () => {
+    setConnectorForTests("sharepoint", new SharePointConnector());
+    await ownerQuery("DELETE FROM data_sources WHERE id = $1", [spSourceId]);
+  });
+
+  it("re-enumerates the drive and deletes what disappeared while the token was expired", async () => {
+    await runSync(graph(["SPA", "SPB", "SPC"]));
+    expect(Object.keys(await statuses())).toEqual(["SPA", "SPB", "SPC"]);
+
+    await expireToken();
+    const stats = await runSync(graph(["SPA", "SPC"])); // SPB deleted while the token was expired
+    expect(stats.status).toBe("ok");
+    expect(await statuses()).toMatchObject({
+      SPA: expect.not.stringMatching("deleted"),
+      SPB: "deleted",
+      SPC: expect.not.stringMatching("deleted"),
+    });
+    const [cursor] = await ownerQuery<{ cursor: Record<string, unknown> }>(
+      "SELECT cursor FROM synchronization_cursors WHERE data_source_id = $1",
+      [spSourceId],
+    );
+    expect(cursor!.cursor).toEqual({ deltaLink: `${GRAPH}/root/delta?token=t2` });
+  });
+
+  it("deletes nothing while a resync is incomplete, then finishes it on the next run", async () => {
+    await runSync(graph(["SPA", "SPB", "SPC"])); // SPB re-created, back to three live items
+    await expireToken();
+    const partial = await runSync(graph(["SPA", "SPC"], { failDownloadOf: "SPC" }));
+    expect(partial.status).toBe("partial");
+    expect((await statuses()).SPB).not.toBe("deleted"); // the enumeration did not finish: no sweep
+
+    const resumed = await runSync(graph(["SPA", "SPC"]));
+    expect(resumed.status).toBe("ok");
+    expect(await statuses()).toMatchObject({ SPA: expect.not.stringMatching("deleted"), SPB: "deleted" });
   });
 });
 

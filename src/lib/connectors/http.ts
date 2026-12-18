@@ -2,10 +2,22 @@
  * HTTP helper for connectors and tools: JSON, timeouts, rate limits.
  *   429 / 503 → RetryableError honouring Retry-After
  *   401 / 403 → ConnectorAuthError (permanent, admin must fix credentials)
+ *   410       → GoneError carrying the Location header (e.g. expired Graph delta token)
  *   other 4xx → PermanentError
  */
 import { PermanentError, RetryableError, parseRetryAfter, withRetry } from "@/lib/queue/retry";
 import { ConnectorAuthError } from "./types";
+
+/** 410 Gone: the resource (or the delta token) is no longer valid. `location` is where to start over, if given. */
+export class GoneError extends PermanentError {
+  constructor(
+    message: string,
+    readonly location: string | null,
+  ) {
+    super(message);
+    this.name = "GoneError";
+  }
+}
 
 export interface HttpOptions {
   fetch: typeof fetch;
@@ -36,6 +48,7 @@ async function once(url: string, o: HttpOptions): Promise<Response> {
       retryAfterMs: parseRetryAfter(res.headers.get("retry-after")),
     });
   }
+  if (res.status === 410) throw new GoneError(`410 from ${new URL(url).host}: ${detail}`, res.headers.get("location"));
   throw new PermanentError(`${res.status} from ${new URL(url).host}: ${detail}`);
 }
 

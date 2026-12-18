@@ -39,6 +39,14 @@ export interface ChangePage {
   cursor: SyncCursor;
   /** True when the connector enumerated *everything* (enables full-listing deletion detection). */
   fullListing: boolean;
+  /**
+   * Set on every page of a full re-enumeration that replaces an incremental
+   * feed (e.g. Graph delta after 410 Gone): the source no longer reports the
+   * deletions that happened meanwhile. The sync engine stamps every item of
+   * the pages with `id`; once the page with `complete: true` is processed,
+   * documents of the source not stamped with `id` are deleted (mark & sweep).
+   */
+  resync?: { id: string; complete: boolean };
 }
 
 export interface ConnectionInfo {

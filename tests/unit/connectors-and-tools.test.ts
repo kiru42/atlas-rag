@@ -180,7 +180,8 @@ describe("SharePoint connector via Graph delta (fixtures)", () => {
     expect(pages[1]!.cursor).toEqual({ deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=final" });
     expect((fetchMock.mock.calls[0] as unknown as [string, RequestInit])[1].headers).toMatchObject({
       Authorization: "Bearer fake-token",
-      Prefer: "deltashowsharingchanges",
+      // Graph: deltashowsharingchanges requires the two other preferences.
+      Prefer: "deltashowremovedasdeleted, deltatraversepermissiongaps, deltashowsharingchanges",
     });
   });
 
@@ -198,6 +199,70 @@ describe("SharePoint connector via Graph delta (fixtures)", () => {
       ),
     );
     expect((fetchMock.mock.calls[0] as unknown as [string])[0]).toContain("token=final");
+  });
+
+  it("restarts a full enumeration from the Location header when the delta token expired (410 Gone)", async () => {
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("token=expired"))
+        return new Response(JSON.stringify(f.resyncGone), {
+          status: 410,
+          headers: { "content-type": "application/json", Location: f.resyncLocation },
+        });
+      if (url === f.resyncLocation) return json(f.delta1);
+      if (url.includes("token=page2")) return json(f.delta2);
+      throw new Error(`unexpected ${url}`);
+    });
+    const pages = await collect(
+      connector.listChanges(
+        ctx({
+          scope: { driveId: "b!drive" },
+          cursor: { deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=expired" },
+          fetch: fetchMock as never,
+        }),
+      ),
+    );
+    expect(pages).toHaveLength(2);
+    const id = pages[0]!.resync?.id;
+    expect(id).toMatch(/^[0-9a-f-]{36}$/);
+    // Every page of the fresh enumeration carries the same resync id; only the last one completes it.
+    expect(pages.map((p) => p.resync)).toEqual([
+      { id, complete: false },
+      { id, complete: true },
+    ]);
+    // Interrupted mid-way, the next run resumes the SAME resync from the nextLink.
+    expect(pages[0]!.cursor).toEqual({
+      deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=page2",
+      resyncId: id,
+    });
+    expect(pages[1]!.cursor).toEqual({ deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=final" });
+  });
+
+  it("resumes an interrupted resync with its id, and restarts from the drive root when 410 has no Location", async () => {
+    const resume = vi.fn(async () => json(f.delta2));
+    const [page] = await collect(
+      connector.listChanges(
+        ctx({
+          scope: { driveId: "b!drive" },
+          cursor: { deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=page2", resyncId: "r-1" },
+          fetch: resume as never,
+        }),
+      ),
+    );
+    expect(page!.resync).toEqual({ id: "r-1", complete: true });
+
+    const noLocation = vi.fn(async (url: string) => (url.includes("token=expired") ? json(f.resyncGone, 410) : json(f.delta2)));
+    await collect(
+      connector.listChanges(
+        ctx({
+          scope: { driveId: "b!drive" },
+          cursor: { deltaLink: "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=expired" },
+          fetch: noLocation as never,
+        }),
+      ),
+    );
+    expect((noLocation.mock.calls[1] as unknown as [string])[0]).toBe(
+      "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta",
+    );
   });
 
   it("maps Graph permissions to principals and never maps anonymous links", async () => {

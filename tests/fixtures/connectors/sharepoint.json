@@ -1,5 +1,5 @@
 {
-  "_comment": "FIXTURES shaped like Microsoft Graph v1.0 driveItem delta / permissions responses. Fictional data.",
+  "_comment": "FIXTURES shaped like Microsoft Graph v1.0 driveItem delta / permissions responses, including the documented 410 Gone resync error. Fictional data.",
   "delta1": {
     "value": [
       {
@@ -89,5 +89,12 @@
         }
       }
     ]
-  }
+  },
+  "resyncGone": {
+    "error": {
+      "code": "resyncChangesApplyDifferences",
+      "message": "Resync required."
+    }
+  },
+  "resyncLocation": "https://graph.microsoft.com/v1.0/drives/b!drive/root/delta?token=fresh"
 }

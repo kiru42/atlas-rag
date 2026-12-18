@@ -1,0 +1,190 @@
+fiscal_quarter,region,country,business_unit,revenue_eur,operating_income_eur
+2025-Q1,EU,France,Cloud Platform,2440200.00,466100.00
+2025-Q1,EU,France,Industrial IoT,1459500.00,159000.00
+2025-Q1,EU,France,Professional Services,925500.00,80600.00
+2025-Q1,EU,Germany,Cloud Platform,3141200.00,607800.00
+2025-Q1,EU,Germany,Industrial IoT,1857400.00,188000.00
+2025-Q1,EU,Germany,Professional Services,1087000.00,87200.00
+2025-Q1,EU,Spain,Cloud Platform,1245000.00,246500.00
+2025-Q1,EU,Spain,Industrial IoT,839800.00,102300.00
+2025-Q1,EU,Spain,Professional Services,478400.00,40000.00
+2025-Q1,EU,Italy,Cloud Platform,1493500.00,284200.00
+2025-Q1,EU,Italy,Industrial IoT,933000.00,119400.00
+2025-Q1,EU,Italy,Professional Services,529600.00,35100.00
+2025-Q1,EU,Netherlands,Cloud Platform,1139300.00,231800.00
+2025-Q1,EU,Netherlands,Industrial IoT,642000.00,66700.00
+2025-Q1,EU,Netherlands,Professional Services,421900.00,35500.00
+2025-Q1,NA,United States,Cloud Platform,3981500.00,872700.00
+2025-Q1,NA,United States,Industrial IoT,2410400.00,334900.00
+2025-Q1,NA,United States,Professional Services,1419000.00,116500.00
+2025-Q1,NA,Canada,Cloud Platform,873200.00,187500.00
+2025-Q1,NA,Canada,Industrial IoT,547800.00,67400.00
+2025-Q1,NA,Canada,Professional Services,322700.00,20000.00
+2025-Q1,APAC,Japan,Cloud Platform,1160800.00,234000.00
+2025-Q1,APAC,Japan,Industrial IoT,712200.00,77900.00
+2025-Q1,APAC,Japan,Professional Services,428500.00,30500.00
+2025-Q1,APAC,Singapore,Cloud Platform,731700.00,149700.00
+2025-Q1,APAC,Singapore,Industrial IoT,443000.00,48000.00
+2025-Q1,APAC,Singapore,Professional Services,262500.00,25600.00
+2025-Q2,EU,France,Cloud Platform,2515900.00,539300.00
+2025-Q2,EU,France,Industrial IoT,1484000.00,191700.00
+2025-Q2,EU,France,Professional Services,889600.00,66900.00
+2025-Q2,EU,Germany,Cloud Platform,3271500.00,705300.00
+2025-Q2,EU,Germany,Industrial IoT,1944400.00,247700.00
+2025-Q2,EU,Germany,Professional Services,1206400.00,109800.00
+2025-Q2,EU,Spain,Cloud Platform,1315400.00,251600.00
+2025-Q2,EU,Spain,Industrial IoT,830900.00,92000.00
+2025-Q2,EU,Spain,Professional Services,492200.00,48100.00
+2025-Q2,EU,Italy,Cloud Platform,1550200.00,314100.00
+2025-Q2,EU,Italy,Industrial IoT,944300.00,109400.00
+2025-Q2,EU,Italy,Professional Services,583900.00,45800.00
+2025-Q2,EU,Netherlands,Cloud Platform,1081000.00,216100.00
+2025-Q2,EU,Netherlands,Industrial IoT,700400.00,77400.00
+2025-Q2,EU,Netherlands,Professional Services,421400.00,40400.00
+2025-Q2,NA,United States,Cloud Platform,3907500.00,776700.00
+2025-Q2,NA,United States,Industrial IoT,2619600.00,315400.00
+2025-Q2,NA,United States,Professional Services,1410400.00,87300.00
+2025-Q2,NA,Canada,Cloud Platform,824700.00,177400.00
+2025-Q2,NA,Canada,Industrial IoT,559700.00,65400.00
+2025-Q2,NA,Canada,Professional Services,307500.00,23100.00
+2025-Q2,APAC,Japan,Cloud Platform,1309600.00,276500.00
+2025-Q2,APAC,Japan,Industrial IoT,816200.00,109700.00
+2025-Q2,APAC,Japan,Professional Services,436300.00,38800.00
+2025-Q2,APAC,Singapore,Cloud Platform,757800.00,160300.00
+2025-Q2,APAC,Singapore,Industrial IoT,450500.00,56600.00
+2025-Q2,APAC,Singapore,Professional Services,265100.00,20500.00
+2025-Q3,EU,France,Cloud Platform,2529900.00,577200.00
+2025-Q3,EU,France,Industrial IoT,1661700.00,183700.00
+2025-Q3,EU,France,Professional Services,954100.00,64100.00
+2025-Q3,EU,Germany,Cloud Platform,3337500.00,750300.00
+2025-Q3,EU,Germany,Industrial IoT,1939400.00,243500.00
+2025-Q3,EU,Germany,Professional Services,1208100.00,79900.00
+2025-Q3,EU,Spain,Cloud Platform,1443300.00,305400.00
+2025-Q3,EU,Spain,Industrial IoT,903700.00,109500.00
+2025-Q3,EU,Spain,Professional Services,493300.00,36000.00
+2025-Q3,EU,Italy,Cloud Platform,1438400.00,326800.00
+2025-Q3,EU,Italy,Industrial IoT,997400.00,132900.00
+2025-Q3,EU,Italy,Professional Services,559200.00,34800.00
+2025-Q3,EU,Netherlands,Cloud Platform,1196700.00,272700.00
+2025-Q3,EU,Netherlands,Industrial IoT,679900.00,81200.00
+2025-Q3,EU,Netherlands,Professional Services,407100.00,36800.00
+2025-Q3,NA,United States,Cloud Platform,4200200.00,819600.00
+2025-Q3,NA,United States,Industrial IoT,2536500.00,309400.00
+2025-Q3,NA,United States,Professional Services,1483400.00,140800.00
+2025-Q3,NA,Canada,Cloud Platform,882200.00,175100.00
+2025-Q3,NA,Canada,Industrial IoT,559100.00,72200.00
+2025-Q3,NA,Canada,Professional Services,321900.00,23300.00
+2025-Q3,APAC,Japan,Cloud Platform,1347600.00,291100.00
+2025-Q3,APAC,Japan,Industrial IoT,789100.00,95200.00
+2025-Q3,APAC,Japan,Professional Services,455300.00,31400.00
+2025-Q3,APAC,Singapore,Cloud Platform,748400.00,159800.00
+2025-Q3,APAC,Singapore,Industrial IoT,461600.00,50200.00
+2025-Q3,APAC,Singapore,Professional Services,271500.00,23100.00
+2025-Q4,EU,France,Cloud Platform,2530900.00,572500.00
+2025-Q4,EU,France,Industrial IoT,1705600.00,175400.00
+2025-Q4,EU,France,Professional Services,950200.00,82400.00
+2025-Q4,EU,Germany,Cloud Platform,3157900.00,616700.00
+2025-Q4,EU,Germany,Industrial IoT,2150600.00,264200.00
+2025-Q4,EU,Germany,Professional Services,1222200.00,111700.00
+2025-Q4,EU,Spain,Cloud Platform,1491900.00,294800.00
+2025-Q4,EU,Spain,Industrial IoT,855800.00,100300.00
+2025-Q4,EU,Spain,Professional Services,534600.00,42100.00
+2025-Q4,EU,Italy,Cloud Platform,1612700.00,349900.00
+2025-Q4,EU,Italy,Industrial IoT,1038000.00,107900.00
+2025-Q4,EU,Italy,Professional Services,581700.00,42800.00
+2025-Q4,EU,Netherlands,Cloud Platform,1228300.00,245600.00
+2025-Q4,EU,Netherlands,Industrial IoT,708400.00,83600.00
+2025-Q4,EU,Netherlands,Professional Services,437300.00,31100.00
+2025-Q4,NA,United States,Cloud Platform,4059900.00,921300.00
+2025-Q4,NA,United States,Industrial IoT,2598100.00,349300.00
+2025-Q4,NA,United States,Professional Services,1579100.00,97900.00
+2025-Q4,NA,Canada,Cloud Platform,970500.00,216800.00
+2025-Q4,NA,Canada,Industrial IoT,604500.00,82800.00
+2025-Q4,NA,Canada,Professional Services,357700.00,23800.00
+2025-Q4,APAC,Japan,Cloud Platform,1305700.00,259200.00
+2025-Q4,APAC,Japan,Industrial IoT,807800.00,82700.00
+2025-Q4,APAC,Japan,Professional Services,483400.00,48100.00
+2025-Q4,APAC,Singapore,Cloud Platform,762700.00,168800.00
+2025-Q4,APAC,Singapore,Industrial IoT,487900.00,57000.00
+2025-Q4,APAC,Singapore,Professional Services,310500.00,31000.00
+2026-Q1,EU,France,Cloud Platform,2706000.00,591900.00
+2026-Q1,EU,France,Industrial IoT,1610400.00,180200.00
+2026-Q1,EU,France,Professional Services,1064700.00,88500.00
+2026-Q1,EU,Germany,Cloud Platform,3377000.00,742700.00
+2026-Q1,EU,Germany,Industrial IoT,1988400.00,245300.00
+2026-Q1,EU,Germany,Professional Services,1260400.00,118600.00
+2026-Q1,EU,Spain,Cloud Platform,1417600.00,323800.00
+2026-Q1,EU,Spain,Industrial IoT,877400.00,94300.00
+2026-Q1,EU,Spain,Professional Services,560700.00,48800.00
+2026-Q1,EU,Italy,Cloud Platform,1561600.00,304200.00
+2026-Q1,EU,Italy,Industrial IoT,1055200.00,115900.00
+2026-Q1,EU,Italy,Professional Services,611700.00,51900.00
+2026-Q1,EU,Netherlands,Cloud Platform,1197900.00,255600.00
+2026-Q1,EU,Netherlands,Industrial IoT,758100.00,104200.00
+2026-Q1,EU,Netherlands,Professional Services,437500.00,38800.00
+2026-Q1,NA,United States,Cloud Platform,4165900.00,857500.00
+2026-Q1,NA,United States,Industrial IoT,2743400.00,307300.00
+2026-Q1,NA,United States,Professional Services,1577200.00,142100.00
+2026-Q1,NA,Canada,Cloud Platform,892500.00,185900.00
+2026-Q1,NA,Canada,Industrial IoT,623200.00,87200.00
+2026-Q1,NA,Canada,Professional Services,334700.00,22900.00
+2026-Q1,APAC,Japan,Cloud Platform,1306100.00,296900.00
+2026-Q1,APAC,Japan,Industrial IoT,878400.00,118700.00
+2026-Q1,APAC,Japan,Professional Services,496100.00,32900.00
+2026-Q1,APAC,Singapore,Cloud Platform,838700.00,183000.00
+2026-Q1,APAC,Singapore,Industrial IoT,510800.00,71300.00
+2026-Q1,APAC,Singapore,Professional Services,308000.00,18600.00
+2026-Q2,EU,France,Cloud Platform,2865000.00,578700.00
+2026-Q2,EU,France,Industrial IoT,1758800.00,241900.00
+2026-Q2,EU,France,Professional Services,989600.00,63900.00
+2026-Q2,EU,Germany,Cloud Platform,3287300.00,697300.00
+2026-Q2,EU,Germany,Industrial IoT,2097300.00,260500.00
+2026-Q2,EU,Germany,Professional Services,1327500.00,90500.00
+2026-Q2,EU,Spain,Cloud Platform,1542500.00,309400.00
+2026-Q2,EU,Spain,Industrial IoT,947400.00,129000.00
+2026-Q2,EU,Spain,Professional Services,592900.00,37800.00
+2026-Q2,EU,Italy,Cloud Platform,1640800.00,329900.00
+2026-Q2,EU,Italy,Industrial IoT,973300.00,127400.00
+2026-Q2,EU,Italy,Professional Services,631200.00,44500.00
+2026-Q2,EU,Netherlands,Cloud Platform,1278000.00,271000.00
+2026-Q2,EU,Netherlands,Industrial IoT,769500.00,77200.00
+2026-Q2,EU,Netherlands,Professional Services,442000.00,42100.00
+2026-Q2,NA,United States,Cloud Platform,4630000.00,980700.00
+2026-Q2,NA,United States,Industrial IoT,2870800.00,354000.00
+2026-Q2,NA,United States,Professional Services,1586100.00,103300.00
+2026-Q2,NA,Canada,Cloud Platform,943800.00,213300.00
+2026-Q2,NA,Canada,Industrial IoT,625200.00,84000.00
+2026-Q2,NA,Canada,Professional Services,379600.00,26000.00
+2026-Q2,APAC,Japan,Cloud Platform,1338500.00,259800.00
+2026-Q2,APAC,Japan,Industrial IoT,891500.00,120700.00
+2026-Q2,APAC,Japan,Professional Services,511700.00,43400.00
+2026-Q2,APAC,Singapore,Cloud Platform,793700.00,180300.00
+2026-Q2,APAC,Singapore,Industrial IoT,540100.00,75100.00
+2026-Q2,APAC,Singapore,Professional Services,322100.00,30700.00
+2026-Q3,EU,France,Cloud Platform,2670500.00,586100.00
+2026-Q3,EU,France,Industrial IoT,1734400.00,238000.00
+2026-Q3,EU,France,Professional Services,1100500.00,104100.00
+2026-Q3,EU,Germany,Cloud Platform,3672000.00,736900.00
+2026-Q3,EU,Germany,Industrial IoT,2288800.00,238800.00
+2026-Q3,EU,Germany,Professional Services,1386800.00,130800.00
+2026-Q3,EU,Spain,Cloud Platform,1505700.00,335300.00
+2026-Q3,EU,Spain,Industrial IoT,968900.00,108700.00
+2026-Q3,EU,Spain,Professional Services,604800.00,41800.00
+2026-Q3,EU,Italy,Cloud Platform,1602100.00,316800.00
+2026-Q3,EU,Italy,Industrial IoT,1040100.00,140000.00
+2026-Q3,EU,Italy,Professional Services,672900.00,47900.00
+2026-Q3,EU,Netherlands,Cloud Platform,1296000.00,267000.00
+2026-Q3,EU,Netherlands,Industrial IoT,842500.00,102300.00
+2026-Q3,EU,Netherlands,Professional Services,503100.00,32500.00
+2026-Q3,NA,United States,Cloud Platform,4787000.00,943700.00
+2026-Q3,NA,United States,Industrial IoT,2989200.00,330700.00
+2026-Q3,NA,United States,Professional Services,1619400.00,125300.00
+2026-Q3,NA,Canada,Cloud Platform,1018400.00,206300.00
+2026-Q3,NA,Canada,Industrial IoT,627400.00,75600.00
+2026-Q3,NA,Canada,Professional Services,366600.00,30500.00
+2026-Q3,APAC,Japan,Cloud Platform,1374300.00,300100.00
+2026-Q3,APAC,Japan,Industrial IoT,832100.00,114000.00
+2026-Q3,APAC,Japan,Professional Services,533500.00,47400.00
+2026-Q3,APAC,Singapore,Cloud Platform,874300.00,189600.00
+2026-Q3,APAC,Singapore,Industrial IoT,522300.00,53700.00
+2026-Q3,APAC,Singapore,Professional Services,324900.00,23800.00

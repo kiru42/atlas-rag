@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head><title>Engineering Handbook</title></head>
+<body>
+<nav><a href="/">Home</a> | <a href="/teams">Teams</a></nav>
+<main>
+<h1>Engineering Handbook</h1>
+<p>This handbook describes how Contoso engineering teams work day to day.</p>
+<h2>Code review</h2>
+<p>Every change to the main branch requires one approving review. Changes to authentication, permissions or database migrations require two reviews, one from a senior engineer.</p>
+<ul>
+  <li>Keep pull requests under 400 changed lines.</li>
+  <li>Reviews are answered within one working day.</li>
+</ul>
+<h2>On-call</h2>
+<p>Each team runs a weekly on-call rotation. The on-call engineer acknowledges a page within 15 minutes and opens an incident in the incident tool.</p>
+<h2>Incident severity</h2>
+<table>
+  <tr><th>Severity</th><th>Definition</th><th>Update cadence</th></tr>
+  <tr><td>SEV1</td><td>Production unavailable for all customers</td><td>Every 30 minutes</td></tr>
+  <tr><td>SEV2</td><td>Major feature degraded</td><td>Every 2 hours</td></tr>
+  <tr><td>SEV3</td><td>Minor issue with workaround</td><td>Daily</td></tr>
+</table>
+<h2>Postmortems</h2>
+<p>A blameless postmortem is written within five working days after every SEV1 or SEV2 incident.</p>
+</main>
+<footer>Contoso Engineering — internal</footer>
+<script>console.log("tracking")</script>
+</body>
+</html>

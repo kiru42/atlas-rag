@@ -22,7 +22,7 @@ Upstream pgvector 1.0.0 was released on 2026-12-08 ([CHANGELOG](https://raw.gith
 - **Iterative HNSW index scans**: off by default before 1.0, on by default in 1.0. Without them, a vector query with a selective filter (tenant, ACL, language, status) returns at most `hnsw.ef_search` candidates *before* filtering, so it can silently return fewer than `k` rows. `vectorSearch()` sets `SET LOCAL hnsw.iterative_scan = relaxed_order` explicitly (and `hnsw.ef_search`), so behaviour is the same on both versions; `tests/integration/vector-ops.test.ts` shows 0.8.7 returning fewer than `k` rows with the setting off and exactly `k` with it on.
 - `relaxed_order` may return rows slightly out of distance order; the outer `ORDER BY` restores it. Use `strict_order` if exact order matters more than speed.
 - 1.0 upgrade note: queries with a **distance filter** (`WHERE embedding <=> $1 < 0.3`) can regress with iterative scans; wrap the k-NN in a `MATERIALIZED` CTE and filter outside, or set `hnsw.iterative_scan = off` for them. Atlas has no distance-threshold query.
-- Official Docker tags for 1.0 default to Debian Trixie (`pg18-trixie`); the pinned `0.8.7-pg18` digest is used here.
+- Since 1.0 the official Docker tags default to Debian Trixie; this repository uses the pinned `0.8.7-pg18` digest.
 
 ## Application packages (exact pins)
 

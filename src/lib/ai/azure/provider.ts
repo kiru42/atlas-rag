@@ -76,17 +76,19 @@ export class AzureAnswerGenerator implements AnswerGenerator {
     private readonly client: AzureClient,
     readonly model: string,
     private readonly maxOutputTokens: number,
+    private readonly modelId?: string,
   ) {}
 
   generate(input: GenerationInput, signal?: AbortSignal): AnswerStream {
     const result = streamText({
-      model: this.client(this.model),
+      model: this.client(this.model, this.modelId ? { modelId: this.modelId } : undefined),
       instructions: SYSTEM_PROMPT,
       messages: [
         ...input.history.map((t) => ({ role: t.role, content: t.content })),
         { role: "user" as const, content: buildUserMessage(input.question, input.evidence, input.language) },
       ],
       maxOutputTokens: this.maxOutputTokens,
+      // Ignored (with an SDK warning) for reasoning models when modelId is known.
       temperature: 0,
       abortSignal: signal,
     });

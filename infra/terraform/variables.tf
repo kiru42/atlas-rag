@@ -75,7 +75,7 @@ variable "postgres_entra_admin_name" {
 variable "foundry_chat_model" {
   description = "Chat model and version to deploy. Verify availability and retirement dates for your region before applying."
   type        = object({ name = string, version = string, sku = string, capacity = number })
-  default     = { name = "gpt-4.1-mini", version = "2025-04-14", sku = "GlobalStandard", capacity = 50 }
+  default     = { name = "gpt-5.4-mini", version = "2026-03-17", sku = "GlobalStandard", capacity = 50 }
 }
 
 variable "foundry_embedding_model" {

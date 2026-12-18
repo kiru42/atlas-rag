@@ -35,7 +35,7 @@ locals {
     AZURE_STORAGE_CONTAINER               = azurerm_storage_container.documents.name
     AZURE_OPENAI_BASE_URL                 = "${trimsuffix(azurerm_cognitive_account.foundry.endpoint, "/")}/openai/v1"
     AZURE_OPENAI_CHAT_DEPLOYMENT          = azurerm_cognitive_deployment.chat.name
-    AZURE_OPENAI_ROUTER_DEPLOYMENT        = azurerm_cognitive_deployment.chat.name
+    AZURE_OPENAI_CHAT_MODEL               = var.foundry_chat_model.name
     AZURE_OPENAI_EMBEDDING_DEPLOYMENT     = azurerm_cognitive_deployment.embedding.name
     AZURE_OPENAI_EMBEDDING_DIMENSIONS     = tostring(var.foundry_embedding_model.dimensions)
     FX_PROVIDER                           = "frankfurter"

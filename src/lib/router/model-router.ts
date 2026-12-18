@@ -30,12 +30,17 @@ export async function routeWithModel(question: string, fallback: RouteDecision, 
   try {
     return await withSpan("atlas.route.model", { "atlas.router.deployment": deployment }, async () => {
       const { object } = await generateObject({
-        model: createAzureClient(config)(deployment),
+        model: createAzureClient(config)(
+          deployment,
+          !config.AZURE_OPENAI_ROUTER_DEPLOYMENT && config.AZURE_OPENAI_CHAT_MODEL
+            ? { modelId: config.AZURE_OPENAI_CHAT_MODEL }
+            : undefined,
+        ),
         schema: outputSchema,
         instructions: ROUTER_INSTRUCTIONS,
         prompt: `Today is ${now.toISOString().slice(0, 10)}.\nQuestion: ${question}`,
         temperature: 0,
-        maxOutputTokens: 300,
+        maxOutputTokens: 1_000, // headroom for reasoning tokens
         abortSignal: AbortSignal.timeout(4_000),
       });
       return {

@@ -50,11 +50,17 @@ const schema = z
     // Local development only. In Azure the managed identity is used.
     AZURE_OPENAI_API_KEY: z.string().optional(),
     AZURE_OPENAI_CHAT_DEPLOYMENT: z.string().optional(),
+    // Underlying model of that deployment (e.g. gpt-5.4-mini). Deployment
+    // names are arbitrary, so the AI SDK cannot infer capabilities from them:
+    // with the model id it knows, e.g., that reasoning models reject
+    // `temperature` and count reasoning tokens in maxOutputTokens.
+    AZURE_OPENAI_CHAT_MODEL: z.string().optional(),
     AZURE_OPENAI_ROUTER_DEPLOYMENT: z.string().optional(),
     AZURE_OPENAI_EMBEDDING_DEPLOYMENT: z.string().optional(),
     AZURE_OPENAI_EMBEDDING_DIMENSIONS: z.coerce.number().int().positive().default(1536),
     CHAT_CONTEXT_WINDOW: z.coerce.number().int().positive().default(128_000),
-    CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(1_200),
+    // Includes reasoning tokens for reasoning models: keep headroom.
+    CHAT_MAX_OUTPUT_TOKENS: z.coerce.number().int().positive().default(4_000),
     ROUTER_MODE: z.enum(["deterministic", "hybrid"]).default("deterministic"),
 
     // Prices are deployment- and contract-specific: provide your own (USD per

@@ -38,7 +38,12 @@ export function getAi(): AiProviders {
         config.AZURE_OPENAI_EMBEDDING_DEPLOYMENT!,
         config.AZURE_OPENAI_EMBEDDING_DIMENSIONS,
       ),
-      generator: new AzureAnswerGenerator(client, config.AZURE_OPENAI_CHAT_DEPLOYMENT!, config.CHAT_MAX_OUTPUT_TOKENS),
+      generator: new AzureAnswerGenerator(
+        client,
+        config.AZURE_OPENAI_CHAT_DEPLOYMENT!,
+        config.CHAT_MAX_OUTPUT_TOKENS,
+        config.AZURE_OPENAI_CHAT_MODEL,
+      ),
       banner: `Microsoft Foundry — chat: ${config.AZURE_OPENAI_CHAT_DEPLOYMENT}, embeddings: ${config.AZURE_OPENAI_EMBEDDING_DEPLOYMENT}`,
     };
   }

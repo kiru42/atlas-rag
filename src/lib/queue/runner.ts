@@ -22,7 +22,7 @@ import os from "node:os";
 import { withTenant, workerContext } from "@/lib/db/tenant";
 import { log } from "@/lib/telemetry/logger";
 import { restoreTraceContext, withSpan } from "@/lib/telemetry/tracing";
-import { computeBackoffMs, isRetryableError, PermanentError } from "./retry";
+import { computeBackoffMs, isRetryableError, PermanentError, RetryableError } from "./retry";
 import type { DeliveredJob, JobOutcome } from "./types";
 
 export class JobCancelledError extends Error {
@@ -128,7 +128,9 @@ export function createJobRunner(handlers: Record<string, JobHandler>, options: R
         }
         const retryable = isRetryableError(error) && job.attempts < job.max_attempts;
         if (retryable) {
-          const delayMs = computeBackoffMs(job.attempts, backoff, options.random);
+          // Never sooner than the service asked (Retry-After too long to wait in-process).
+          const retryAfterMs = error instanceof RetryableError ? (error.retryAfterMs ?? 0) : 0;
+          const delayMs = Math.max(computeBackoffMs(job.attempts, backoff, options.random), retryAfterMs);
           await withTenant("worker", ctx, ({ client }) =>
             client.query(
               `UPDATE ingestion_jobs SET status = 'queued', run_after = now() + make_interval(secs => $2::double precision / 1000),

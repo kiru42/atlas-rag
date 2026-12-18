@@ -64,6 +64,12 @@ export interface RetryOptions extends BackoffOptions {
   sleep?: (ms: number) => Promise<void>;
   random?: () => number;
   onRetry?: (error: unknown, attempt: number, delayMs: number) => void;
+  /**
+   * Longest Retry-After this caller is willing to wait in-process. A longer
+   * one is not shortened (that would ignore the server): the error is thrown
+   * at once, still carrying retryAfterMs, so the job queue reschedules it.
+   */
+  maxRetryAfterMs?: number;
 }
 
 const defaultSleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
@@ -76,6 +82,7 @@ export async function withRetry<T>(fn: (attempt: number) => Promise<T>, o: Retry
     } catch (error) {
       if (attempt > o.retries || !isRetryableError(error)) throw error;
       const retryAfter = error instanceof RetryableError ? error.retryAfterMs : undefined;
+      if (retryAfter !== undefined && o.maxRetryAfterMs !== undefined && retryAfter > o.maxRetryAfterMs) throw error;
       const delay = retryAfter ?? computeBackoffMs(attempt, o, o.random);
       o.onRetry?.(error, attempt, delay);
       await sleep(delay);

@@ -77,6 +77,22 @@ describe("job runner", () => {
     expect(calls).toBe(3);
   });
 
+  it("reschedules a throttled job no earlier than the Retry-After the service asked for", async () => {
+    const job = await newJob(5);
+    const runner = createJobRunner(
+      {
+        delete_document: async () => {
+          throw new RetryableError("429 from Azure OpenAI", { status: 429, retryAfterMs: 30 * 60_000 });
+        },
+      },
+      { backoff: { baseMs: 1_000, maxMs: 60_000 }, random: () => 1 },
+    );
+    await drainJobs(runner);
+    const row = await jobRow(job.jobId);
+    expect(row.status).toBe("queued");
+    expect(row.run_after.getTime()).toBeGreaterThan(Date.now() + 29 * 60_000); // not the 1 s backoff
+  });
+
   it("does not retry permanent failures", async () => {
     const job = await newJob(5);
     const runner = createJobRunner({

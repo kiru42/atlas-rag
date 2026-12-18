@@ -12,9 +12,9 @@
  */
 import { createAzure } from "@ai-sdk/azure";
 import { DefaultAzureCredential, getBearerTokenProvider } from "@azure/identity";
-import { embedMany, streamText } from "ai";
+import { APICallError, embedMany, streamText } from "ai";
 import type { AppConfig } from "@/lib/config";
-import { withRetry } from "@/lib/queue/retry";
+import { parseRetryAfter, PermanentError, RetryableError, withRetry, type RetryOptions } from "@/lib/queue/retry";
 import { buildUserMessage, SYSTEM_PROMPT } from "@/lib/generation/prompt";
 import type { AnswerGenerator, AnswerStream, EmbeddingProvider, EmbeddingResult, GenerationInput } from "@/lib/ai/types";
 
@@ -31,6 +31,28 @@ export function createAzureClient(config: AppConfig) {
 
 type AzureClient = ReturnType<typeof createAzureClient>;
 
+const RETRYABLE_STATUS = new Set([408, 409, 425, 429, 500, 502, 503, 504]);
+
+/**
+ * Maps an AI SDK API error to Atlas' retry vocabulary: throttling and server
+ * errors are retryable and carry the delay the service asked for
+ * (`retry-after-ms`, Azure OpenAI's precise header, else `retry-after`);
+ * any other HTTP status cannot succeed on retry.
+ */
+export function classifyApiError(error: unknown): unknown {
+  if (!APICallError.isInstance(error) || error.statusCode === undefined) return error;
+  const headers = error.responseHeaders ?? {};
+  const ms = Number(headers["retry-after-ms"]);
+  const retryAfterMs = Number.isFinite(ms) && ms >= 0 ? ms : parseRetryAfter(headers["retry-after"] ?? null);
+  return RETRYABLE_STATUS.has(error.statusCode)
+    ? new RetryableError(`${error.statusCode} from Azure OpenAI: ${error.message}`, {
+        status: error.statusCode,
+        retryAfterMs,
+        cause: error,
+      })
+    : new PermanentError(`${error.statusCode} from Azure OpenAI: ${error.message}`, { cause: error });
+}
+
 export class AzureEmbeddingProvider implements EmbeddingProvider {
   readonly modelKey: string;
   readonly dimensions: number;
@@ -41,6 +63,7 @@ export class AzureEmbeddingProvider implements EmbeddingProvider {
     private readonly client: AzureClient,
     private readonly deployment: string,
     dimensions: number,
+    private readonly retry: Pick<RetryOptions, "sleep" | "random"> = {},
   ) {
     this.dimensions = dimensions;
     // Convention: azure/<deployment>/<dimensions>. Register new keys with
@@ -59,8 +82,12 @@ export class AzureEmbeddingProvider implements EmbeddingProvider {
           dimensions: this.dimensions,
           maxRetries: 0, // retries are ours (backoff + jitter, Retry-After aware)
           abortSignal: signal,
+        }).catch((error: unknown) => {
+          throw classifyApiError(error);
         }),
-      { retries: 4, baseMs: 1_000, maxMs: 30_000 },
+      // Waits up to 60 s in-process when the service asks for it; a longer
+      // Retry-After goes back to the job queue (runner.ts schedules it).
+      { retries: 4, baseMs: 1_000, maxMs: 30_000, maxRetryAfterMs: 60_000, ...this.retry },
     );
     for (const v of result.embeddings) {
       if (v.length !== this.dimensions) throw new Error(`Embedding has ${v.length} dims, expected ${this.dimensions}`);
